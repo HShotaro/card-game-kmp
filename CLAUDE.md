@@ -7,7 +7,22 @@
 | `/create-requirement` | 仕様書を `docs/requirement/` に作成（インターフェース・API 仕様・テストケース）|
 | `/fix-feature` | 仕様書に基づいて実装（探索→計画→実装→テスト→レビュー→コミット）|
 
-レビューステップで `docs/requirement/` の仕様と実装コードの整合性を自動チェックします。
+`/fix-feature` のレビューステップは以下の 2 つの Skill を実行します:
+
+| Skill | ファイル | 内容 |
+|---|---|---|
+| spec-review | `.claude/skills/spec-review/SKILL.md` | 仕様書と実装の整合性チェック（インターフェース・API・ルール・テストケース）|
+| code-review | `.claude/skills/code-review/SKILL.md` | 変更ファイルのパスでプラットフォームを判定し、対応する review.md を読み込んでレビュー |
+
+**code-review が読み込む platform 別ファイル:**
+
+| 変更パス | 読み込むファイル |
+|---|---|
+| `server/` | `.claude/skills/code-review/server.md` |
+| `shared/` | `.claude/skills/code-review/shared.md` |
+| `iosApp/` | `.claude/skills/code-review/ios.md` |
+| `composeApp/src/androidMain/` | `.claude/skills/code-review/android.md` |
+| `composeApp/src/wasmJsMain/` | `.claude/skills/code-review/web.md` |
 
 ## Build Commands
 
