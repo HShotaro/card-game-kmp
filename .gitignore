@@ -1,0 +1,14 @@
+.gradle
+build/
+*.iml
+.DS_Store
+local.properties
+*.jks
+*.keystore
+.idea/
+xcuserdata/
+*.xcworkspace/
+Pods/
+DerivedData/
+*.xcframework
+composeApp/webpack.config.d/
