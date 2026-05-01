@@ -33,8 +33,14 @@ DI は Koin。ViewModel は `StateFlow<UiState>` で状態管理。iOS Interop �
 
 | ドキュメント | 内容 |
 |---|---|
-| [docs/requirement/card_games.md](docs/requirement/card_games.md) | ゲームルール・フロー・手役・チップ管理 |
+| [docs/requirement/card_games.md](docs/requirement/card_games.md) | ゲームルール・手役・チップ管理 |
 | [docs/requirement/api_spec.md](docs/requirement/api_spec.md) | REST API・WebSocket プロトコル・DTO 定義 |
 | [docs/requirement/test_cases.md](docs/requirement/test_cases.md) | テストケース一覧 |
-| [docs/server/architecture.md](docs/server/architecture.md) | Ktor サーバー実装・Exposed・Koin・JWT |
-| [docs/kmp/architecture.md](docs/kmp/architecture.md) | KMP モジュール構成・ViewModel・iOS Interop・SEO |
+| [docs/server/architecture.md](docs/server/architecture.md) | Ktor・Exposed・Koin・JWT・WebSocket 実装 |
+| [docs/kmp/shared/architecture.md](docs/kmp/shared/architecture.md) | shared モジュール構成・WsClient・DI |
+| [docs/kmp/android/architecture.md](docs/kmp/android/architecture.md) | Android アーキテクチャ・ナビゲーション |
+| [docs/kmp/android/feature/](docs/kmp/android/feature/) | Android 画面仕様（login / room_list / game） |
+| [docs/kmp/ios/architecture.md](docs/kmp/ios/architecture.md) | iOS アーキテクチャ・HSMacro・SwiftUI |
+| [docs/kmp/ios/feature/](docs/kmp/ios/feature/) | iOS 画面仕様（login / room_list / game） |
+| [docs/kmp/web/architecture.md](docs/kmp/web/architecture.md) | Web アーキテクチャ・SEO 対策 |
+| [docs/kmp/web/feature/](docs/kmp/web/feature/) | Web 画面仕様（login / room_list / game） |
