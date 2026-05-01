@@ -25,17 +25,10 @@ val gameModule = module {
 
 ## PokerGameService
 
-`:shared:domain` の `HandEvaluator` を利用してゲームロジックを実装する。
+インターフェース契約: [`docs/requirement/games/texas_holdem/interfaces.md`](../../requirement/games/texas_holdem/interfaces.md)
 
-```kotlin
-class PokerGameService(private val repository: GameRepository) {
-
-    suspend fun getState(roomId: String, requestUserId: String): GameState
-    suspend fun startGame(roomId: String, smallBlind: Int, bigBlind: Int): GameState
-    suspend fun performAction(roomId: String, userId: String, action: PlayerAction): GameState
-    suspend fun restart(roomId: String): GameState
-}
-```
+`:shared:domain` の `HandEvaluator` を利用してゲームロジックを実装する。  
+`PokerGameService` は上記インターフェースを実装する。
 
 ## WsSessionManager
 

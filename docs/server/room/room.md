@@ -1,5 +1,7 @@
 # ルーム管理モジュール
 
+インターフェース契約: [`docs/requirement/platform/interfaces.md`](../../requirement/platform/interfaces.md)
+
 ## 構成ファイル
 
 ```

@@ -1,5 +1,14 @@
 # CLAUDE.md
 
+## Custom Commands
+
+| コマンド | 用途 |
+|---|---|
+| `/create-requirement` | 仕様書を `docs/requirement/` に作成（インターフェース・API 仕様・テストケース）|
+| `/fix-feature` | 仕様書に基づいて実装（探索→計画→実装→テスト→レビュー→コミット）|
+
+レビューステップで `docs/requirement/` の仕様と実装コードの整合性を自動チェックします。
+
 ## Build Commands
 
 ```bash
