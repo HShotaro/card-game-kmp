@@ -1,34 +1,58 @@
 # ゲームモジュール
 
+インターフェース契約: [`docs/requirement/games/texas_holdem/interfaces.md`](../../requirement/games/texas_holdem/interfaces.md)
+
 ## 構成ファイル
 
 ```
 server/src/main/kotlin/com/cardgame/game/
-├── GameRoute.kt            # GET /game/state, POST /game/start, POST /game/restart, WS /game/ws
-├── PokerGameService.kt     # ゲームロジック（:shared:domain を利用）
-├── GameRepository.kt       # games / players / player_actions テーブルへのアクセス
-├── WsSessionManager.kt     # WebSocket セッション管理・ブロードキャスト
-├── WsMessageHandler.kt     # クライアントメッセージの処理
-└── GameModule.kt           # Koin モジュール定義
+├── Tables.kt             # Exposed テーブル定義（Games / Players / PlayerActions）
+├── GameRepositoryImpl.kt # :shared:domain の GameRepository を Exposed で実装
+├── PokerGameServiceImpl.kt # PokerGameService 実装（HandEvaluator / PokerGameLogic を利用）
+├── WsSessionManager.kt   # WebSocket セッション管理・ブロードキャスト
+├── GameRoute.kt          # Ktor REST + WebSocket ルート
+└── GameModule.kt         # Koin DI モジュール
+
+shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/
+├── GameRepository.kt     # GameRepository interface + GameEntity / PlayerEntity / ActionEntity
+├── PokerGameLogic.kt     # 純粋ロジック（resolvePosition / nextTurn / isRoundComplete / handComparator）
+├── WsMessage.kt          # WsServerMessage / WsClientMessage（sealed class）
+└── PokerModel.kt         # GameState / PlayerState / GamePhase / ActionType など
+```
+
+## :shared:domain との依存関係
+
+```
+server (JVM) ──→ :shared:domain (KMP commonMain)
+                 ├── GameRepository (interface) ← GameRepositoryImpl が実装
+                 ├── HandEvaluator              ← PokerGameServiceImpl が使用
+                 ├── PokerGameLogic             ← PokerGameServiceImpl が使用
+                 └── WsMessage                  ← GameRoute / WsSessionManager が使用
 ```
 
 ## Koin モジュール
 
 ```kotlin
 val gameModule = module {
-    single<GameRepository> { GameRepositoryImpl() }
-    single { WsSessionManager() }
-    single { WsMessageHandler(get(), get()) }
-    single { PokerGameService(get()) }
+    single<GameRepository>   { GameRepositoryImpl() }
+    single<WsSessionManager> { WsSessionManager() }
+    single<PokerGameService> { PokerGameServiceImpl(get()) }
 }
 ```
 
-## PokerGameService
+## PokerGameServiceImpl の責務
 
-インターフェース契約: [`docs/requirement/games/texas_holdem/interfaces.md`](../../requirement/games/texas_holdem/interfaces.md)
+`:shared:domain` の以下を直接呼び出す:
 
-`:shared:domain` の `HandEvaluator` を利用してゲームロジックを実装する。  
-`PokerGameService` は上記インターフェースを実装する。
+| 使用するもの | 目的 |
+|---|---|
+| `HandEvaluator.evaluate()` | ショーダウン時の手役評価 |
+| `PokerGameLogic.resolvePosition()` | ポジション名の割り当て |
+| `PokerGameLogic.postFlopFirstActor()` | ポストフロップ最初のアクタ決定 |
+| `PokerGameLogic.nextTurn()` | ターンの循環 |
+| `PokerGameLogic.isRoundComplete()` | ラウンド完了判定 |
+| `PokerGameLogic.handComparator()` | タイブレーカー比較 |
+| `createDeck()` | デッキ生成 |
 
 ## WsSessionManager
 
@@ -36,65 +60,24 @@ val gameModule = module {
 class WsSessionManager {
     private val sessions = ConcurrentHashMap<String, MutableSet<DefaultWebSocketSession>>()
 
-    suspend fun add(roomId: String, session: DefaultWebSocketSession) {
-        sessions.getOrPut(roomId) { CopyOnWriteArraySet() }.add(session)
-    }
-
-    suspend fun broadcast(roomId: String, message: WsMessage) {
-        val json = Json.encodeToString(WsMessage.serializer(), message)
-        sessions[roomId]?.forEach { it.send(Frame.Text(json)) }
-    }
-
-    suspend fun remove(roomId: String, session: DefaultWebSocketSession) {
-        sessions[roomId]?.remove(session)
-    }
+    suspend fun add(roomId: String, session: DefaultWebSocketSession)
+    suspend fun broadcast(roomId: String, message: WsServerMessage)
+    suspend fun sendTo(session: DefaultWebSocketSession, message: WsServerMessage)
+    fun remove(roomId: String, session: DefaultWebSocketSession)
 }
 ```
 
-## WebSocket ルート
+## WebSocket フロー
 
-```kotlin
-// game/GameRoute.kt
-fun Route.gameRoutes(service: PokerGameService, sessionManager: WsSessionManager) {
-    authenticate("auth-jwt") {
-        get("/rooms/{id}/game/state") {
-            val userId = call.principal<JWTPrincipal>()!!.subject
-            call.respond(service.getState(call.parameters["id"]!!, userId))
-        }
-        post("/rooms/{id}/game/start") {
-            val req = call.receive<StartGameRequest>()
-            call.respond(service.startGame(call.parameters["id"]!!, req.smallBlind, req.bigBlind))
-        }
-        post("/rooms/{id}/game/restart") {
-            call.respond(service.restart(call.parameters["id"]!!))
-        }
-    }
+```
+クライアント接続
+  → sessions.add(roomId, session)
+  → getState() → sendTo(STATE_UPDATE)
 
-    webSocket("/rooms/{id}/game/ws") {
-        val roomId = call.parameters["id"] ?: return@webSocket close()
-        val token  = call.request.queryParameters["token"] ?: return@webSocket close()
-        val userId = JwtUtil.buildVerifier().verify(token).subject
+クライアント ACTION メッセージ
+  → service.performAction()
+  → sessions.broadcast(STATE_UPDATE) ← 全クライアントへ
 
-        sessionManager.add(roomId, this)
-        // 接続時に現在の状態を送信
-        val state = service.getState(roomId, userId)
-        send(Frame.Text(Json.encodeToString(WsMessage.StateUpdate(state))))
-
-        try {
-            for (frame in incoming) {
-                if (frame !is Frame.Text) continue
-                val msg = Json.decodeFromString<WsClientMessage>(frame.readText())
-                val result = when (msg.type) {
-                    "ACTION" -> service.performAction(roomId, userId, msg.payload!!.toAction())
-                    "START"  -> service.startGame(roomId, msg.payload!!.smallBlind, msg.payload.bigBlind)
-                    "PING"   -> null.also { send(Frame.Text("""{"type":"PONG"}""")) }
-                    else     -> null
-                }
-                result?.let { sessionManager.broadcast(roomId, WsMessage.StateUpdate(it)) }
-            }
-        } finally {
-            sessionManager.remove(roomId, this)
-        }
-    }
-}
+クライアント切断
+  → sessions.remove(roomId, session)  // finally ブロックで保証
 ```

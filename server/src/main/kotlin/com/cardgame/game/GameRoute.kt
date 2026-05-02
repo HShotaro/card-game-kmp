@@ -1,0 +1,110 @@
+package com.cardgame.game
+
+import com.cardgame.domain.poker.*
+import com.cardgame.util.JwtUtil
+import io.ktor.server.application.*
+import io.ktor.server.auth.*
+import io.ktor.server.auth.jwt.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import io.ktor.server.websocket.*
+import io.ktor.websocket.*
+import kotlinx.serialization.json.Json
+import org.koin.ktor.ext.inject
+
+/**
+ * ゲーム関連の REST エンドポイントと WebSocket ルートを登録する。
+ *
+ * REST:
+ * - GET  `/rooms/{id}/game/state`  — ゲーム状態取得
+ * - POST `/rooms/{id}/game/start`  — ゲーム開始（プリフロップ）
+ * - POST `/rooms/{id}/game/restart`— 再戦
+ *
+ * WebSocket:
+ * - WS   `/rooms/{id}/game/ws?token=<jwt>` — リアルタイム通信
+ */
+fun Application.gameRoutes() {
+    val service: PokerGameService by inject()
+    val sessions: WsSessionManager by inject()
+
+    routing {
+        authenticate("auth-jwt") {
+            route("/rooms/{id}/game") {
+
+                /** ゲーム状態取得。自分のホールカードのみ含まれる。 */
+                get("/state") {
+                    val roomId = call.parameters["id"]!!
+                    val userId = call.principal<JWTPrincipal>()!!.subject!!
+                    call.respond(service.getState(roomId, userId))
+                }
+
+                /** ゲーム開始（プリフロップ）。WAITING フェーズ時のみ有効。 */
+                post("/start") {
+                    val roomId  = call.parameters["id"]!!
+                    val req     = call.receive<WsClientMessage.Start>()
+                    val state   = service.startGame(roomId, req.smallBlind, req.bigBlind)
+                    sessions.broadcast(roomId, WsServerMessage.StateUpdate(state))
+                    call.respond(state)
+                }
+
+                /** 再戦リクエスト。FINISHED フェーズ時のみ有効。 */
+                post("/restart") {
+                    val roomId = call.parameters["id"]!!
+                    val userId = call.principal<JWTPrincipal>()!!.subject!!
+                    val state  = service.restart(roomId)
+                    sessions.broadcast(roomId, WsServerMessage.StateUpdate(state))
+                    call.respond(state)
+                }
+            }
+        }
+
+        /**
+         * WebSocket エンドポイント。
+         * JWT はクエリパラメータで受け取る（WebSocket は Authorization ヘッダー非対応ブラウザ対応）。
+         */
+        webSocket("/rooms/{id}/game/ws") {
+            val roomId = call.parameters["id"] ?: return@webSocket close(
+                CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Missing roomId"))
+            val token  = call.request.queryParameters["token"] ?: return@webSocket close(
+                CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Missing token"))
+
+            val userId = runCatching { JwtUtil.buildVerifier().verify(token).subject }
+                .getOrElse { return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Invalid token")) }
+
+            sessions.add(roomId, this)
+            // 接続時に現在の状態を送信
+            runCatching { service.getState(roomId, userId) }
+                .onSuccess { sessions.sendTo(this, WsServerMessage.StateUpdate(it)) }
+
+            try {
+                for (frame in incoming) {
+                    if (frame !is Frame.Text) continue
+                    val msg = runCatching {
+                        Json.decodeFromString(WsClientMessage.serializer(), frame.readText())
+                    }.getOrElse {
+                        sessions.sendTo(this, WsServerMessage.Error("INVALID_MESSAGE", it.message ?: "Parse error"))
+                        continue
+                    }
+
+                    val result = runCatching {
+                        when (msg) {
+                            is WsClientMessage.Join    -> service.getState(roomId, userId)
+                            is WsClientMessage.Action  -> service.performAction(roomId, userId, msg.action)
+                            is WsClientMessage.Start   -> service.startGame(roomId, msg.smallBlind, msg.bigBlind)
+                            is WsClientMessage.Restart -> service.restart(roomId)
+                            is WsClientMessage.Ping    -> { sessions.sendTo(this, WsServerMessage.Pong); null }
+                        }
+                    }.getOrElse { e ->
+                        sessions.sendTo(this, WsServerMessage.Error("INVALID_ACTION", e.message ?: "Error"))
+                        null
+                    }
+
+                    result?.let { sessions.broadcast(roomId, WsServerMessage.StateUpdate(it)) }
+                }
+            } finally {
+                sessions.remove(roomId, this)
+            }
+        }
+    }
+}

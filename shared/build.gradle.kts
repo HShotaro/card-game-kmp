@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
 // :shared は umbrella モジュール。iOS の Shared.xcframework として export される。
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -33,6 +35,6 @@ kotlin {
 
 android {
     namespace = "com.cardgame.shared"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
-    defaultConfig { minSdk = libs.versions.androidMinSdk.get().toInt() }
+    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    defaultConfig { minSdk = libs.versions.android.minSdk.get().toInt() }
 }

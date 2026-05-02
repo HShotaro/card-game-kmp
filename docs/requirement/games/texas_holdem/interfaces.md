@@ -1,133 +1,74 @@
 # Texas Hold'em サービスインターフェース
 
-サーバー実装が満たすべきサービス・リポジトリの契約定義。  
-実装コードは `docs/server/game/` を参照。
+## アーキテクチャ方針
 
----
+```
+shared:domain (commonMain)
+├── GameRepository interface  ← サーバー(Exposed) / クライアント(Ktor) 双方が実装
+├── GameEntity / PlayerEntity / ActionEntity  ← 内部表現エンティティ
+└── PokerGameLogic / HandEvaluator  ← 純粋ロジック（共有）
 
-## PokerGameService
+server (JVM only)
+└── PokerGameService + PokerGameServiceImpl  ← 権威ゲームロジック
 
-```kotlin
-interface PokerGameService {
-
-    /**
-     * 現在のゲーム状態を返す。
-     *
-     * holeCards の公開ルール:
-     * - [requestUserId] 自身のカードのみ含める
-     * - 他プレイヤーのカードは空リストで返す
-     * - [GamePhase.FINISHED]（ショーダウン）時のみ全員のカードを含める
-     *
-     * @param roomId 対象ルームの識別子
-     * @param requestUserId 状態を要求するプレイヤーの userId
-     * @return 現在の [GameState]
-     * @throws NotFoundException roomId に対応するゲームが存在しない場合
-     */
-    suspend fun getState(roomId: String, requestUserId: String): GameState
-
-    /**
-     * プリフロップを開始する。
-     *
-     * 処理内容:
-     * - BTN / SB / BB のポジションを割り当てる
-     * - SB・BB のブラインドを自動支払いする（2 人ゲームは BTN が SB を支払う）
-     * - 各プレイヤーにホールカード 2 枚を配布する
-     * - [GamePhase.PREFLOP] へ遷移し、最初のアクタ（BTN または UTG）にターンをセットする
-     *
-     * @param roomId 対象ルームの識別子
-     * @param smallBlind スモールブラインドのチップ額
-     * @param bigBlind ビッグブラインドのチップ額
-     * @return 更新後の [GameState]
-     * @throws BadRequestException 現在のフェーズが [GamePhase.WAITING] でない場合、または参加者が 2 人未満の場合
-     * @throws IllegalArgumentException bigBlind < smallBlind の場合
-     */
-    suspend fun startGame(roomId: String, smallBlind: Int, bigBlind: Int): GameState
-
-    /**
-     * プレイヤーのアクションを処理する。
-     *
-     * 処理内容:
-     * - アクションを検証し、チップとポットを更新する
-     * - 全アクティブプレイヤーのアクションが揃いベット額が一致したら自動で次フェーズへ進む
-     * - [ActionType.FOLD] でアクティブプレイヤーが 1 人のみになった場合は即時 [GamePhase.FINISHED] へ遷移し、最後の 1 人にポットを渡す
-     *
-     * @param roomId 対象ルームの識別子
-     * @param userId アクションを行うプレイヤーの userId
-     * @param action 実行するアクション（種類と金額）
-     * @return 更新後の [GameState]
-     * @throws NotFoundException userId に対応するプレイヤーが存在しない場合
-     * @throws BadRequestException 自分のターンでない場合、またはアクションが無効な場合（例: ベットがあるのに CHECK）
-     */
-    suspend fun performAction(roomId: String, userId: String, action: PlayerAction): GameState
-
-    /**
-     * ゲームをリセットして [GamePhase.WAITING] に戻す。
-     *
-     * 処理内容:
-     * - チップは現在の値を引き継ぐ（リセットしない）
-     * - BTN を次のプレイヤーへローテーションする
-     * - 全プレイヤーの holeCards / roundBet / isActive / position をリセットする
-     * - player_actions を全件削除する（旧アクションによるラウンド完了誤検知を防ぐ）
-     *
-     * @param roomId 対象ルームの識別子
-     * @return リセット後の [GameState]
-     * @throws BadRequestException 現在のフェーズが [GamePhase.FINISHED] でない場合
-     */
-    suspend fun restart(roomId: String): GameState
-}
+shared:data (commonMain)  ← 次フェーズ実装
+└── GameRepositoryImpl (Ktor/WebSocket ベース)
 ```
 
 ---
 
-## GameRepository
+## GameRepository（shared:domain）
+
+`docs/requirement/games/texas_holdem/interfaces.md` の契約定義。  
+サーバーは `GameRepositoryImpl`（Exposed）、クライアントは `GameRepositoryImpl`（Ktor）で実装する。
 
 ```kotlin
 interface GameRepository {
 
     /**
-     * roomId に対応するゲームを取得する。
+     * roomId に対応するゲームエンティティを取得する。
      *
      * @param roomId 対象ルームの識別子
-     * @return 見つかった [Game]、存在しない場合は `null`
+     * @return 見つかった [GameEntity]、存在しない場合は `null`
      */
-    suspend fun findByRoomId(roomId: String): Game?
+    suspend fun findGameByRoomId(roomId: String): GameEntity?
 
     /**
-     * ゲームを永続化する。
+     * ゲームエンティティを永続化する（存在すれば更新、なければ挿入）。
      *
      * @param game 保存するゲームエンティティ
-     * @return 保存後の [Game]
+     * @return 保存後の [GameEntity]
      */
-    suspend fun save(game: Game): Game
+    suspend fun saveGame(game: GameEntity): GameEntity
 
     /**
      * ゲームに参加している全プレイヤーを参加順（createdAt 昇順）で取得する。
      *
      * @param gameId 対象ゲームの識別子
-     * @return [Player] のリスト
+     * @return [PlayerEntity] のリスト（空の場合は空リスト）
      */
-    suspend fun findPlayersByGameId(gameId: String): List<Player>
+    suspend fun findPlayersByGameId(gameId: String): List<PlayerEntity>
 
     /**
-     * ゲームと userId からプレイヤーを取得する。
+     * ゲームと userId からプレイヤーエンティティを取得する。
      *
      * @param gameId 対象ゲームの識別子
      * @param userId 対象プレイヤーの userId
-     * @return 見つかった [Player]、存在しない場合は `null`
+     * @return 見つかった [PlayerEntity]、存在しない場合は `null`
      */
-    suspend fun findPlayerByGameIdAndUserId(gameId: String, userId: String): Player?
+    suspend fun findPlayerByGameIdAndUserId(gameId: String, userId: String): PlayerEntity?
 
     /**
-     * プレイヤーを永続化する。
+     * プレイヤーエンティティを永続化する。
      *
      * @param player 保存するプレイヤーエンティティ
-     * @return 保存後の [Player]
+     * @return 保存後の [PlayerEntity]
      */
-    suspend fun savePlayer(player: Player): Player
+    suspend fun savePlayer(player: PlayerEntity): PlayerEntity
 
     /**
      * 指定ゲームの全プレイヤーを再戦用にリセットする。
-     * holeCards / roundBet を空・0 に戻し、isActive を `true`、position を `null` にする。
+     * holeCardsEncoded / roundBet を空/0、isActive を `true`、position を `null` にする。
      *
      * @param gameId 対象ゲームの識別子
      */
@@ -138,17 +79,17 @@ interface GameRepository {
      *
      * @param gameId 対象ゲームの識別子
      * @param phase 対象のゲームフェーズ
-     * @return [PlayerAction] のリスト
+     * @return [ActionEntity] のリスト
      */
-    suspend fun findActionsByGameIdAndPhase(gameId: String, phase: GamePhase): List<PlayerAction>
+    suspend fun findActionsByGameIdAndPhase(gameId: String, phase: GamePhase): List<ActionEntity>
 
     /**
-     * アクションを永続化する。
+     * アクションエンティティを永続化する。
      *
      * @param action 保存するアクションエンティティ
-     * @return 保存後の [PlayerAction]
+     * @return 保存後の [ActionEntity]
      */
-    suspend fun saveAction(action: PlayerAction): PlayerAction
+    suspend fun saveAction(action: ActionEntity): ActionEntity
 
     /**
      * 指定ゲームの全アクションを削除する。
@@ -162,12 +103,67 @@ interface GameRepository {
 
 ---
 
+## PokerGameService（server）
+
+サーバー側のみに存在するサービス。権威ゲームロジックを提供する。
+
+```kotlin
+interface PokerGameService {
+
+    /**
+     * 現在のゲーム状態を返す。
+     * holeCards は requestUserId 自身のカードのみ含める（他は空リスト）。
+     * [GamePhase.FINISHED] 時のみ全員のカードを返す。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param requestUserId 状態を要求するプレイヤーの userId
+     * @return 現在の [GameState]
+     * @throws IllegalStateException ゲームが存在しない場合
+     */
+    suspend fun getState(roomId: String, requestUserId: String): GameState
+
+    /**
+     * プリフロップを開始する。BTN/SB/BB を割り当て、ブラインドを自動支払いする。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param smallBlind スモールブラインドのチップ額
+     * @param bigBlind ビッグブラインドのチップ額（>= smallBlind）
+     * @return 更新後の [GameState]
+     * @throws IllegalStateException フェーズが WAITING でない、または参加者が2人未満の場合
+     * @throws IllegalArgumentException bigBlind < smallBlind の場合
+     */
+    suspend fun startGame(roomId: String, smallBlind: Int, bigBlind: Int): GameState
+
+    /**
+     * プレイヤーのアクションを処理する。
+     * ラウンド完了時は自動で次フェーズへ進む。1人残りで即時 FINISHED。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param userId アクションを行うプレイヤーの userId
+     * @param action 実行するアクション
+     * @return 更新後の [GameState]
+     * @throws IllegalStateException 自分のターンでない、無効なアクションの場合
+     */
+    suspend fun performAction(roomId: String, userId: String, action: PlayerAction): GameState
+
+    /**
+     * ゲームをリセットして WAITING に戻す。チップ引き継ぎ、BTN ローテーション、actions 削除を行う。
+     *
+     * @param roomId 対象ルームの識別子
+     * @return リセット後の [GameState]
+     * @throws IllegalStateException フェーズが FINISHED でない場合
+     */
+    suspend fun restart(roomId: String): GameState
+}
+```
+
+---
+
 ## CardGame（将来の拡張用）
 
 ```kotlin
 /**
- * カードゲームの汎用インターフェース。
- * 新しいカードゲームを追加する際はこのインターフェースを実装する。
+ * カードゲームの汎用インターフェース。新しいゲームはこれを実装する。
  *
  * @param S ゲーム状態の型
  * @param A アクションの型
@@ -178,34 +174,29 @@ interface CardGame<S : GameState, A : GameAction> {
      * ゲームを初期化して開始状態を返す。
      *
      * @param playerIds 参加プレイヤーの userId リスト
-     * @param settings ゲーム固有の設定（ブラインド額など）
+     * @param settings ゲーム固有の設定
      * @return 初期化された [S]
      */
     fun initialize(playerIds: List<String>, settings: GameSettings): S
 
     /**
-     * プレイヤーのアクションを適用して新しいゲーム状態を返す。
+     * アクションを適用して新しい状態を返す。
      *
      * @param state 現在のゲーム状態
      * @param userId アクションを行うプレイヤーの userId
      * @param action 実行するアクション
-     * @return アクション結果（新しい状態またはエラー）
+     * @return アクション結果
      */
     fun applyAction(state: S, userId: String, action: A): ActionResult<S>
 
-    /**
-     * ゲームが終了状態かどうかを返す。
-     *
-     * @param state 現在のゲーム状態
-     * @return 終了している場合 `true`
-     */
+    /** ゲームが終了状態かどうかを返す。 */
     fun isTerminal(state: S): Boolean
 
     /**
-     * ゲームの勝者を決定する。[isTerminal] が `true` の場合のみ呼び出し可能。
+     * 勝者を決定する。[isTerminal] が `true` の場合のみ呼び出し可能。
      *
      * @param state 終了状態のゲーム
-     * @return 勝者情報を含む [WinResult]
+     * @return 勝者情報
      */
     fun getWinner(state: S): WinResult
 }
