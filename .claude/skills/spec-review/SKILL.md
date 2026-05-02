@@ -62,7 +62,16 @@ git diff --name-only HEAD
 - [ ] アクションの制約条件（CHECK 不可の条件など）が実装されているか
 - [ ] ポジション・ブラインドの計算ロジックが仕様通りか
 
-### 5. テストカバレッジチェック
+### 5. KDoc チェック
+
+実装ファイルの公開 API に KDoc が付与されているかをチェックする:
+
+- [ ] `interface` のすべてのメソッドに KDoc（概要・`@param`・`@return`・`@throws`）があるか
+- [ ] `data class` の全プロパティに `@property` または インラインコメントがあるか
+- [ ] `enum` の各エントリに説明コメントがあるか
+- [ ] 仕様書（`interfaces.md`）の KDoc と実装の KDoc の `@throws` 条件が一致しているか
+
+### 6. テストカバレッジチェック
 
 `docs/requirement/*/test_cases.md` を読み込み、以下をチェックする:
 

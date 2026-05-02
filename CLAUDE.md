@@ -37,6 +37,34 @@ make test            # 全テスト実行
 make clean           # ビルドキャッシュ削除
 ```
 
+## Coding Conventions
+
+**KDoc（Kotlin ドキュメントコメント）をすべての公開 API に必須とする。**
+
+仕様書（`docs/requirement/*/interfaces.md`）と実装コードの両方で以下のフォーマットを使用すること:
+
+```kotlin
+/**
+ * メソッド・クラスの概要を1行で記述する。
+ *
+ * 必要に応じて詳細説明を追加する。
+ *
+ * @param paramName パラメータの説明
+ * @return 戻り値の説明
+ * @throws ExceptionType どのような場合にスローされるか
+ */
+```
+
+| 要素 | KDoc 必須 |
+|---|---|
+| `interface` のメソッド | ✅ 必須（仕様書・実装の両方）|
+| `data class` のプロパティ | ✅ 必須（`@property` タグで記述）|
+| `enum` の各エントリ | ✅ 必須 |
+| `object` / `companion object` の公開関数 | ✅ 必須 |
+| `private` メソッド | ⚠️ 非自明なロジックのみ |
+
+`create-requirement` で仕様書を作成する際と `fix-feature` で実装する際は、必ず KDoc を付与すること。
+
 ## Module Architecture
 
 ```
