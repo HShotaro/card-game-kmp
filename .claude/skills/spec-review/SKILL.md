@@ -14,12 +14,16 @@ git diff --name-only HEAD
 
 | 変更パス | 参照する requirement |
 |---|---|
-| `server/auth/` | `docs/requirement/platform/interfaces.md`, `docs/requirement/platform/api_spec.md` |
-| `server/room/` | `docs/requirement/platform/interfaces.md`, `docs/requirement/platform/api_spec.md` |
+| `server/auth/` | `docs/requirement/login/interfaces.md`, `docs/requirement/login/api_spec.md` |
+| `server/room/` | `docs/requirement/rooms/interfaces.md`, `docs/requirement/rooms/api_spec.md` |
 | `server/game/` | `docs/requirement/games/texas_holdem/interfaces.md`, `docs/requirement/games/texas_holdem/api_spec.md` |
-| `shared/domain/` | `docs/requirement/games/texas_holdem/interfaces.md`, `docs/requirement/games/texas_holdem/rules.md` |
-| `shared/` (network/data/ui-model) | 変更内容に応じて上記から判断 |
-| `composeApp/` または `iosApp/` | `docs/requirement/games/texas_holdem/api_spec.md` の WebSocket/REST 仕様 |
+| `shared/domain/` | 変更内容に応じて `login/`, `rooms/`, `games/texas_holdem/` から判断 |
+| `shared/` (network/data) — 認証・ルーム関連 | `docs/requirement/login/interfaces.md`, `docs/requirement/rooms/interfaces.md` |
+| `shared/ui-model/` — LoginViewModel | `docs/requirement/login/interfaces.md`, `docs/requirement/login/test_cases.md` |
+| `shared/ui-model/` — RoomListViewModel | `docs/requirement/rooms/interfaces.md`, `docs/requirement/rooms/test_cases.md` |
+| `shared/` — ゲーム関連 | `docs/requirement/games/texas_holdem/interfaces.md`, `docs/requirement/games/texas_holdem/rules.md` |
+| `composeApp/` または `iosApp/` — 認証・ルーム画面 | `docs/requirement/login/`, `docs/requirement/rooms/` |
+| `composeApp/` または `iosApp/` — ゲーム画面 | `docs/requirement/games/texas_holdem/api_spec.md` |
 
 ### 2. インターフェース整合性チェック
 

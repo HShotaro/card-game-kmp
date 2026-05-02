@@ -87,8 +87,13 @@ DI は Koin。ViewModel は `StateFlow<UiState>` で状態管理。iOS Interop �
 
 | ドキュメント | 内容 |
 |---|---|
-| [docs/requirement/platform/api_spec.md](docs/requirement/platform/api_spec.md) | 認証・ルーム管理 API 仕様 |
-| [docs/requirement/platform/test_cases.md](docs/requirement/platform/test_cases.md) | 認証・ルーム管理 テストケース |
+| [docs/requirement/errors.md](docs/requirement/errors.md) | 共通エラーレスポンス定義 |
+| [docs/requirement/login/api_spec.md](docs/requirement/login/api_spec.md) | 認証 API 仕様 |
+| [docs/requirement/login/interfaces.md](docs/requirement/login/interfaces.md) | 認証インターフェース・TokenStorage・LoginViewModel |
+| [docs/requirement/login/test_cases.md](docs/requirement/login/test_cases.md) | 認証・TokenStorage テストケース |
+| [docs/requirement/rooms/api_spec.md](docs/requirement/rooms/api_spec.md) | ルーム管理 API 仕様 |
+| [docs/requirement/rooms/interfaces.md](docs/requirement/rooms/interfaces.md) | ルーム管理インターフェース・RoomListViewModel |
+| [docs/requirement/rooms/test_cases.md](docs/requirement/rooms/test_cases.md) | ルーム管理テストケース |
 | [docs/requirement/games/texas_holdem/rules.md](docs/requirement/games/texas_holdem/rules.md) | Texas Hold'em ルール・手役・チップ管理 |
 | [docs/requirement/games/texas_holdem/api_spec.md](docs/requirement/games/texas_holdem/api_spec.md) | ゲーム API・WebSocket プロトコル |
 | [docs/requirement/games/texas_holdem/test_cases.md](docs/requirement/games/texas_holdem/test_cases.md) | HandEvaluator・ベッティング テストケース |
