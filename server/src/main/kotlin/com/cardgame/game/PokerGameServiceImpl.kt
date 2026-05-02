@@ -8,9 +8,9 @@ import java.util.UUID
  * [PokerGameService] の実装クラス。
  * ゲームロジックは `:shared:domain` の [HandEvaluator] と [PokerGameLogic] を利用する。
  *
- * @param repository ゲームデータへのアクセスを提供する [GameRepository]
+ * @param repository ゲームデータへのアクセスを提供する [GamePersistenceRepository]
  */
-class PokerGameServiceImpl(private val repository: GameRepository) : PokerGameService {
+class PokerGameServiceImpl(private val repository: GamePersistenceRepository) : PokerGameService {
 
     override suspend fun getState(roomId: String, requestUserId: String): GameState {
         val game    = repository.findGameByRoomId(roomId)   ?: error("Game not found: $roomId")

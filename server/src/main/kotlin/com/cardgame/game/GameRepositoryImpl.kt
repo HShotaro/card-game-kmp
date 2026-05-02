@@ -7,13 +7,15 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.kotlin.datetime.datetime
+import org.jetbrains.exposed.sql.statements.InsertStatement
+import org.jetbrains.exposed.sql.statements.UpdateStatement
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
 
 /**
- * [GameRepository] の Exposed + PostgreSQL 実装。
+ * [GamePersistenceRepository] の Exposed + PostgreSQL 実装。
  * すべての DB 操作は `newSuspendedTransaction` 内で行い、スレッドセーフを保証する。
  */
-class GameRepositoryImpl : GameRepository {
+class GameRepositoryImpl : GamePersistenceRepository {
 
     override suspend fun findGameByRoomId(roomId: String): GameEntity? =
         newSuspendedTransaction {
