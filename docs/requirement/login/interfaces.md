@@ -130,12 +130,12 @@ interface AuthRepository {
 
 ---
 
-### TokenStorage（shared:core）
+### TokenStorage（インターフェース: shared:domain / 実装: shared:data）
 
 ```kotlin
 /**
- * JWT トークンとユーザー名をローカルに永続化するストレージ。
- * `multiplatform-settings` を使用して実装する。
+ * JWT トークンとユーザー名をローカルに永続化するストレージインターフェース。
+ * `shared:data` モジュールの `TokenStorageImpl` が multiplatform-settings で実装する。
  */
 interface TokenStorage {
 
@@ -178,25 +178,37 @@ interface TokenStorage {
 
 ### LoginUiState / LoginViewModelInterface（shared:ui-model）
 
+入力値・バリデーション・通信状態をすべて ViewModel が保持する。
+Composable は状態を読み取り、ViewModel のメソッドを呼び出すだけにする（iOS Interop との一貫性・テスト容易性のため）。
+
 ```kotlin
 /**
- * ログイン画面の UI 状態。
+ * ログイン画面の UI 状態。入力値・バリデーション結果・通信状態をすべて保持する。
+ *
+ * @property username 入力中のユーザー名
+ * @property password 入力中のパスワード
+ * @property isRegisterMode 新規登録モードの場合 `true`
+ * @property isLoading API 通信中の場合 `true`
+ * @property isSubmitEnabled 送信ボタンが押せる場合 `true`（username 1〜20文字 かつ password 6文字以上）
+ * @property error エラーメッセージ（`null` = エラーなし）
+ * @property isSuccess 認証成功の場合 `true`（画面遷移トリガー）
  */
-sealed class LoginUiState {
-    /** 初期状態・入力待ち */
-    object Idle : LoginUiState()
-    /** API 通信中 */
-    object Loading : LoginUiState()
-    /** 認証成功 */
-    object Success : LoginUiState()
-    /**
-     * エラー発生。
-     *
-     * @property message ユーザーへ表示するエラーメッセージ
-     */
-    data class Error(val message: String) : LoginUiState()
-}
+data class LoginUiState(
+    val username: String = "",
+    val password: String = "",
+    val isRegisterMode: Boolean = false,
+    val isLoading: Boolean = false,
+    val isSubmitEnabled: Boolean = false,
+    val error: String? = null,
+    val isSuccess: Boolean = false,
+)
+```
 
+**バリデーション条件（`isSubmitEnabled`）:**
+- `username.length in 1..20`
+- `password.length >= 6`
+
+```kotlin
 /**
  * ログイン ViewModel の iOS Interop 用インターフェース。
  * Android / Web は `LoginViewModel` を直接利用する。
@@ -207,20 +219,30 @@ interface LoginViewModelInterface {
     val uiState: StateFlow<LoginUiState>
 
     /**
-     * ログインを実行する。成功時は [LoginUiState.Success]、失敗時は [LoginUiState.Error] に遷移する。
+     * ユーザー名入力値を更新する。更新後に [LoginUiState.isSubmitEnabled] を再計算する。
      *
-     * @param username ユーザー名
-     * @param password パスワード
+     * @param value 入力されたユーザー名
      */
-    fun login(username: String, password: String)
+    fun onUsernameChange(value: String)
 
     /**
-     * 新規登録を実行する。成功時は [LoginUiState.Success]、失敗時は [LoginUiState.Error] に遷移する。
+     * パスワード入力値を更新する。更新後に [LoginUiState.isSubmitEnabled] を再計算する。
      *
-     * @param username ユーザー名（1〜20文字）
-     * @param password パスワード（6文字以上）
+     * @param value 入力されたパスワード
      */
-    fun register(username: String, password: String)
+    fun onPasswordChange(value: String)
+
+    /**
+     * ログインモード / 新規登録モードを切り替える。切り替え時にエラーをクリアする。
+     */
+    fun onToggleMode()
+
+    /**
+     * 現在のモードに応じてログインまたは新規登録を実行する。
+     * [LoginUiState.isLoading] が `true` の場合は無視する。
+     * 成功時は [LoginUiState.isSuccess] を `true` に、失敗時は [LoginUiState.error] にメッセージを設定する。
+     */
+    fun submit()
 }
 
 /**

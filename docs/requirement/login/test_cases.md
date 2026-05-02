@@ -19,17 +19,31 @@
 
 ## LoginViewModel（クライアント側）
 
-| テスト名 | 状況・入力 | 期待する UiState 遷移 |
+### 入力値・バリデーション
+
+| テスト名 | 操作 | 期待する UiState 変化 |
 |---|---|---|
-| ログイン成功 | 正しい username / password | Idle → Loading → Success |
-| ログイン失敗（誤パスワード） | 誤った password | Loading → Error("認証に失敗しました") |
-| ログイン失敗（存在しない username） | 未登録 username | Loading → Error |
-| ログイン中の二重送信を無視 | Loading 中に再度 login 呼び出し | 2回目を無視、状態変化なし |
-| 新規登録成功 | 未登録 username / 6文字以上 password | Loading → Success |
-| 新規登録失敗（username 重複） | 既存 username | Loading → Error("このユーザー名はすでに使われています") |
-| 新規登録失敗（バリデーション違反） | password < 6文字 | Loading → Error |
-| 成功時 TokenStorage に保存 | ログイン成功後 | token・username が TokenStorage に保存されている |
-| 初期状態 | 起動直後 | Idle |
+| 初期状態 | 起動直後 | username="", password="", isSubmitEnabled=false, isRegisterMode=false |
+| username 入力 | onUsernameChange("alice") | username="alice" |
+| password 入力 | onPasswordChange("pass12") | password="pass12" |
+| バリデーション OK | username 1〜20文字 かつ password 6文字以上 | isSubmitEnabled=true |
+| username 空で無効 | username="" / password="pass12" | isSubmitEnabled=false |
+| password 短すぎで無効 | username="alice" / password="ab" | isSubmitEnabled=false |
+| username 長すぎで無効 | username が21文字 | isSubmitEnabled=false |
+| モード切り替え | onToggleMode() | isRegisterMode=true, error=null |
+| エラー中にモード切り替え | error あり → onToggleMode() | error=null |
+
+### 送信（submit）
+
+| テスト名 | 状況・入力 | 期待する UiState 変化 |
+|---|---|---|
+| ログイン成功 | 正しい username / password | isLoading: true→false, isSuccess=true |
+| ログイン失敗（誤パスワード） | 誤った password | isLoading: false, error="認証に失敗しました" |
+| ログイン失敗（存在しない username） | 未登録 username | isLoading: false, error あり |
+| ローディング中の二重送信を無視 | isLoading=true 中に submit() | 2回目を無視、状態変化なし |
+| 新規登録成功 | isRegisterMode=true / 未登録 username | isLoading: false, isSuccess=true |
+| 新規登録失敗（username 重複） | 既存 username | error="このユーザー名はすでに使われています" |
+| 成功時 TokenStorage に保存 | submit() 成功後 | token・username が TokenStorage に保存されている |
 
 ---
 

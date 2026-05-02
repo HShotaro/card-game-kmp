@@ -27,7 +27,7 @@
 
 - [ ] `ViewModel` を継承しているか（`androidx.lifecycle.ViewModel`）
 - [ ] UI 状態が `StateFlow<UiState>` で公開されているか（`MutableStateFlow` を直接公開していないか）
-- [ ] `UiState` が `sealed class` で定義されているか
+- [ ] `UiState` が `data class` で定義されているか（入力値・バリデーション・通信状態をすべて保持する形式。`sealed class` は使用しない）
 - [ ] `viewModelScope.launch` を使用しているか（`GlobalScope` は使用禁止）
 - [ ] UI を直接操作するコード（`Toast`, `Log.d` 等）が ViewModel に含まれていないか
 - [ ] ViewModelInterface が定義されており、iOS Interop 用のメソッドシグネチャが含まれているか

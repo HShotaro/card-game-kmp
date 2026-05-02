@@ -10,12 +10,14 @@ kotlin {
     iosX64()
     iosArm64()
     iosSimulatorArm64()
+    jvm()
     wasmJs { browser() }
 
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.domain)
             implementation(projects.shared.data)
+            implementation(projects.shared.network)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
