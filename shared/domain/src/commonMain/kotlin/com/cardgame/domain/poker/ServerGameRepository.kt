@@ -4,7 +4,7 @@ package com.cardgame.domain.poker
  * サーバー側のゲームデータ永続化を抽象化するリポジトリインターフェース。
  * Exposed + PostgreSQL で実装する（`server` モジュール）。
  */
-interface GamePersistenceRepository {
+interface ServerGameRepository {
 
     /**
      * roomId に対応するゲームエンティティを取得する。

@@ -1,6 +1,7 @@
 package com.cardgame.game
 
 import com.cardgame.domain.poker.*
+import com.cardgame.domain.poker.ServerGameRepository
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -15,7 +16,7 @@ import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransacti
  * [GamePersistenceRepository] の Exposed + PostgreSQL 実装。
  * すべての DB 操作は `newSuspendedTransaction` 内で行い、スレッドセーフを保証する。
  */
-class GameRepositoryImpl : GamePersistenceRepository {
+class GameRepositoryImpl : ServerGameRepository {
 
     override suspend fun findGameByRoomId(roomId: String): GameEntity? =
         newSuspendedTransaction {

@@ -1,6 +1,5 @@
 package com.cardgame.network
 
-import com.cardgame.domain.AppJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

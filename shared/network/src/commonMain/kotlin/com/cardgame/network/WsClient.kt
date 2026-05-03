@@ -1,7 +1,6 @@
 package com.cardgame.network
 
 import com.cardgame.core.AppConfig
-import com.cardgame.domain.AppJson
 import com.cardgame.domain.poker.WsClientMessage
 import com.cardgame.domain.poker.WsServerMessage
 import io.ktor.client.HttpClient

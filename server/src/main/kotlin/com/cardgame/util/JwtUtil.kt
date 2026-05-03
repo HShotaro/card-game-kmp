@@ -14,17 +14,22 @@ object JwtUtil {
     private val validMs  = 24 * 60 * 60 * 1000L
 
     /**
-     * 指定 userId を subject に持つ JWT を生成する。
+     * userId・username・role を含む JWT を生成する。
      *
      * @param userId JWT の subject に埋め込むユーザー識別子
+     * @param username カスタムクレーム `username` に埋め込む名前
+     * @param role カスタムクレーム `role` に埋め込む権限（"ADMIN" / "NORMAL"）
      * @return 署名済み JWT 文字列
      */
-    fun generate(userId: String): String = JWT.create()
-        .withIssuer(issuer)
-        .withAudience(audience)
-        .withSubject(userId)
-        .withExpiresAt(Date(System.currentTimeMillis() + validMs))
-        .sign(Algorithm.HMAC256(secret))
+    fun generate(userId: String, username: String, role: String = "NORMAL"): String =
+        JWT.create()
+            .withIssuer(issuer)
+            .withAudience(audience)
+            .withSubject(userId)
+            .withClaim("username", username)
+            .withClaim("role", role)
+            .withExpiresAt(Date(System.currentTimeMillis() + validMs))
+            .sign(Algorithm.HMAC256(secret))
 
     /**
      * JWT 検証器を返す。

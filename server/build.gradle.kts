@@ -38,6 +38,9 @@ dependencies {
     // DI
     implementation(libs.koin.ktor)
 
+    // Password hashing
+    implementation(libs.jbcrypt)
+
     // Logging
     implementation(libs.logback)
 

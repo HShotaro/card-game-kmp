@@ -1,15 +1,15 @@
 package com.cardgame.game
 
-import com.cardgame.domain.poker.GamePersistenceRepository
+import com.cardgame.domain.poker.ServerGameRepository
 import org.koin.dsl.module
 
 /**
  * ゲームモジュールの Koin 定義。
- * [GamePersistenceRepository] を [GameRepositoryImpl] にバインドし、
+ * [ServerGameRepository] を [GameRepositoryImpl] にバインドし、
  * [PokerGameService] を [PokerGameServiceImpl] にバインドする。
  */
 val gameModule = module {
-    single<GamePersistenceRepository> { GameRepositoryImpl() }
-    single<WsSessionManager>  { WsSessionManager() }
-    single<PokerGameService>  { PokerGameServiceImpl(get()) }
+    single<ServerGameRepository> { GameRepositoryImpl() }
+    single<WsSessionManager>     { WsSessionManager() }
+    single<PokerGameService>     { PokerGameServiceImpl(get()) }
 }

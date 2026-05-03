@@ -21,6 +21,7 @@ buildkonfig = "0.15.2"
 coil = "3.0.4"
 androidx-navigation = "2.8.4"
 navigation3 = "1.1.1"
+jbcrypt = "0.4"
 
 [libraries]
 # Kotlin test
@@ -79,6 +80,7 @@ exposed-kotlin-datetime = { module = "org.jetbrains.exposed:exposed-kotlin-datet
 
 # Database
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+jbcrypt = { module = "org.mindrot:jbcrypt", version.ref = "jbcrypt" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
 # Koin

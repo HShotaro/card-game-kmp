@@ -10,7 +10,7 @@ import java.util.UUID
  *
  * @param repository ゲームデータへのアクセスを提供する [GamePersistenceRepository]
  */
-class PokerGameServiceImpl(private val repository: GamePersistenceRepository) : PokerGameService {
+class PokerGameServiceImpl(private val repository: ServerGameRepository) : PokerGameService {
 
     override suspend fun getState(roomId: String, requestUserId: String): GameState {
         val game    = repository.findGameByRoomId(roomId)   ?: error("Game not found: $roomId")
