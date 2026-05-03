@@ -1,4 +1,4 @@
-.PHONY: server android web ios test clean
+.PHONY: server android web ios test clean docs
 
 server:
 	./gradlew :server:run
@@ -23,3 +23,7 @@ test:
 
 clean:
 	./gradlew clean
+
+docs:
+	./gradlew dokkaHtmlMultiModule
+	@echo "ドキュメントを生成しました: build/dokka/htmlMultiModule/index.html"
