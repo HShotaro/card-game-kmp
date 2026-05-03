@@ -4,7 +4,7 @@ import com.cardgame.domain.card.Card
 import com.cardgame.domain.card.Rank
 import com.cardgame.domain.card.Suit
 import com.cardgame.domain.poker.GamePhase
-import com.cardgame.domain.poker.GameRepository
+import com.cardgame.domain.poker.ClientGameRepository
 import com.cardgame.domain.poker.GameResult
 import com.cardgame.domain.poker.GameState
 import com.cardgame.domain.poker.WsClientMessage
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 private class FakeGameRepository(
     private val gameState: GameState? = null,
     private val serverMessages: List<WsServerMessage> = emptyList(),
-) : GameRepository {
+) : ClientGameRepository {
     val sentMessages = mutableListOf<WsClientMessage>()
     val disconnectedRooms = mutableListOf<String>()
 

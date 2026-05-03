@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
  * REST / WebSocket 操作のみを公開する。
  * `shared:data` モジュールの [com.cardgame.data.GameRepositoryImpl] が実装する。
  */
-interface GameRepository {
+interface ClientGameRepository {
 
     /**
      * REST `GET /rooms/{roomId}/game/state` でゲーム状態を取得する。

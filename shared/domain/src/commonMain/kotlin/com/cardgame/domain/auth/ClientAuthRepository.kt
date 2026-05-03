@@ -4,7 +4,7 @@ package com.cardgame.domain.auth
  * クライアントが認証 REST API と通信するためのリポジトリインターフェース。
  * `shared:data` モジュールの `AuthRepositoryImpl` が Ktor で実装する。
  */
-interface AuthRepository {
+interface ClientAuthRepository {
 
     /**
      * POST /auth/login でログインし JWT トークンを返す。

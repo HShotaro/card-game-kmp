@@ -1,6 +1,6 @@
 package com.cardgame.data
 
-import com.cardgame.domain.poker.GameRepository
+import com.cardgame.domain.poker.ClientGameRepository
 import com.cardgame.domain.poker.GameState
 import com.cardgame.domain.poker.WsClientMessage
 import com.cardgame.domain.poker.WsServerMessage
@@ -9,7 +9,7 @@ import com.cardgame.network.WsClient
 import kotlinx.coroutines.flow.Flow
 
 /**
- * [GameRepository] の実装。
+ * [ClientGameRepository] の実装。
  * REST 操作は [GameApiClient]、WebSocket 操作は [WsClient] に委譲する。
  *
  * @param wsClient WebSocket 接続を管理するクライアント
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 class GameRepositoryImpl(
     private val wsClient: WsClient,
     private val apiClient: GameApiClient,
-) : GameRepository {
+) : ClientGameRepository {
 
     /**
      * REST `GET /rooms/{roomId}/game/state` でゲーム状態を取得する。

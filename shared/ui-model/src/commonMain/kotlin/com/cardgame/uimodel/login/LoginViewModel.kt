@@ -3,7 +3,7 @@ package com.cardgame.uimodel.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cardgame.domain.auth.AuthException
-import com.cardgame.domain.auth.AuthRepository
+import com.cardgame.domain.auth.ClientAuthRepository
 import com.cardgame.domain.auth.TokenStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * @param tokenStorage JWT・ユーザー名の永続化ストレージ
  */
 class LoginViewModel(
-    private val authRepository: AuthRepository,
+    private val authRepository: ClientAuthRepository,
     private val tokenStorage: TokenStorage,
 ) : ViewModel(), LoginViewModelInterface {
 

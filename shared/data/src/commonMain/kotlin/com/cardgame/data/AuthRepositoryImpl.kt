@@ -1,14 +1,14 @@
 package com.cardgame.data
 
-import com.cardgame.domain.auth.AuthRepository
+import com.cardgame.domain.auth.ClientAuthRepository
 import com.cardgame.network.AuthApiClient
 
 /**
- * [AuthRepository] の実装。認証操作を [AuthApiClient] に委譲する。
+ * [ClientAuthRepository] の実装。認証操作を [AuthApiClient] に委譲する。
  *
  * @param apiClient 認証 REST API クライアント
  */
-class AuthRepositoryImpl(private val apiClient: AuthApiClient) : AuthRepository {
+class AuthRepositoryImpl(private val apiClient: AuthApiClient) : ClientAuthRepository {
 
     /**
      * POST /auth/login でログインし JWT トークンを返す。

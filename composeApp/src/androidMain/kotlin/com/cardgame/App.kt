@@ -2,17 +2,19 @@ package com.cardgame
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.cardgame.screen.GameScreen
 import com.cardgame.screen.LoginScreen
 import com.cardgame.screen.RoomsScreen
 
 /** ルート定義 */
-sealed interface AppRoute {
+sealed interface AppRoute : NavKey {
     data object Login : AppRoute
     data object Rooms : AppRoute
+    data class Game(val roomId: String) : AppRoute
 }
 
 /**
@@ -37,7 +39,18 @@ fun CardGameApp() {
                         )
                     }
                     AppRoute.Rooms -> NavEntry(route) {
-                        RoomsScreen()
+                        RoomsScreen(
+                            onJoinRoom = { roomId ->
+                                backStack.add(AppRoute.Game(roomId))
+                            },
+                            onLogout = {
+                                backStack.clear()
+                                backStack.add(AppRoute.Login)
+                            },
+                        )
+                    }
+                    is AppRoute.Game -> NavEntry(route) {
+                        GameScreen(roomId = route.roomId)
                     }
                     else -> NavEntry(route) {}
                 }

@@ -1,7 +1,7 @@
 package com.cardgame.uimodel.login
 
 import com.cardgame.domain.auth.AuthException
-import com.cardgame.domain.auth.AuthRepository
+import com.cardgame.domain.auth.ClientAuthRepository
 import com.cardgame.domain.auth.TokenStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 private class FakeAuthRepository(
     private val loginResult: suspend () -> String = { "fake-token" },
     private val registerResult: suspend () -> String = { "fake-token" },
-) : AuthRepository {
+) : ClientAuthRepository {
     var loginCallCount = 0
     var registerCallCount = 0
 
