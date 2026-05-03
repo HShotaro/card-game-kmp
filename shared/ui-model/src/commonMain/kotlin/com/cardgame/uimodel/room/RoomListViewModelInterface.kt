@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * ルーム一覧 ViewModel の iOS Interop 用インターフェース。
  * Android / Web は [RoomListViewModel] を直接利用する。
+ * 画面遷移は [com.cardgame.uimodel.navigation.AppNavigator] が管理する。
  */
 interface RoomListViewModelInterface {
 
@@ -38,20 +39,15 @@ interface RoomListViewModelInterface {
 
     /**
      * 指定ルームに参加する。
-     * 成功時は [RoomListUiState.joinedRoomId] を設定し、画面遷移をトリガーする。
+     * 成功時は [com.cardgame.uimodel.navigation.AppNavigator.navigateToGame] を呼び出す。
      *
      * @param id 参加するルームの識別子
      */
     fun joinRoom(id: String)
 
     /**
-     * [RoomListUiState.joinedRoomId] をリセットする。画面遷移処理後に呼び出す。
-     */
-    fun onJoinedRoomHandled()
-
-    /**
      * ログアウト処理を実行する。
-     * トークン・ユーザー名を削除し、[RoomListUiState.isLoggedOut] を `true` に設定する。
+     * トークン・ユーザー名を削除し、[com.cardgame.uimodel.navigation.AppNavigator.navigateToLogin] を呼び出す。
      */
     fun logout()
 }

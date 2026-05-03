@@ -1,28 +1,22 @@
 package com.cardgame
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.CanvasBasedWindow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cardgame.screen.GameScreen
 import com.cardgame.screen.LoginScreen
 import com.cardgame.screen.RoomsScreen
+import com.cardgame.theme.AppTheme
 import com.cardgame.uimodel.di.appModules
+import com.cardgame.uimodel.navigation.AppNavigator
+import com.cardgame.uimodel.navigation.AppScreen
 import org.koin.compose.KoinApplication
-
-/** Web 画面定義 */
-private sealed interface WebScreen {
-    data object Login : WebScreen
-    data object Rooms : WebScreen
-    data class Game(val roomId: String) : WebScreen
-}
+import org.koin.compose.koinInject
 
 /**
- * Web (wasmJs) のエントリポイント。Koin を初期化し画面遷移を管理する。
+ * Web (wasmJs) のエントリポイント。Koin を初期化し [AppNavigator] で画面遷移を管理する。
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
@@ -35,18 +29,14 @@ fun main() {
 
 @Composable
 private fun WebApp() {
-    var screen: WebScreen by remember { mutableStateOf(WebScreen.Login) }
+    val navigator: AppNavigator = koinInject()
+    val screen by navigator.currentScreen.collectAsStateWithLifecycle()
 
-    MaterialTheme {
+    AppTheme {
         when (val current = screen) {
-            WebScreen.Login -> LoginScreen(
-                onLoginSuccess = { screen = WebScreen.Rooms }
-            )
-            WebScreen.Rooms -> RoomsScreen(
-                onJoinRoom = { roomId -> screen = WebScreen.Game(roomId) },
-                onLogout = { screen = WebScreen.Login },
-            )
-            is WebScreen.Game -> GameScreen(roomId = current.roomId)
+            AppScreen.Login -> LoginScreen()
+            AppScreen.Rooms -> RoomsScreen()
+            is AppScreen.Game -> GameScreen(roomId = current.roomId)
         }
     }
 }

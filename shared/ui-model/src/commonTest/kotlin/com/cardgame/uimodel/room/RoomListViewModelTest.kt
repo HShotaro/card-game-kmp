@@ -3,6 +3,8 @@ package com.cardgame.uimodel.room
 import com.cardgame.domain.room.ClientRoomRepository
 import com.cardgame.domain.room.RoomException
 import com.cardgame.domain.room.RoomSummary
+import com.cardgame.uimodel.navigation.AppNavigator
+import com.cardgame.uimodel.navigation.AppScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,20 +32,21 @@ import kotlin.test.assertTrue
  * - createRoom: エラー時に error が設定される
  * - deleteRoom: 正常時に rooms が再取得される
  * - deleteRoom: エラー時に error が設定される
- * - joinRoom: 正常時に joinedRoomId が設定される
+ * - joinRoom: 正常時に AppNavigator が Game 画面へ遷移する
  * - joinRoom: エラー時に error が設定される
- * - onJoinedRoomHandled: joinedRoomId が null にリセットされる
- * - logout: isLoggedOut が true になる、tokenStorage.clear が呼ばれる
+ * - logout: AppNavigator が Login 画面へ遷移し tokenStorage.clear が呼ばれる
  * - init: currentUsername が TokenStorage から読み込まれる
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomListViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var appNavigator: AppNavigator
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        appNavigator = AppNavigator()
     }
 
     @AfterTest
@@ -63,7 +66,7 @@ class RoomListViewModelTest {
     private fun buildViewModel(
         roomRepository: ClientRoomRepository = FakeRoomRepository(),
         username: String = "alice",
-    ) = RoomListViewModel(roomRepository, FakeTokenStorage(username = username))
+    ) = RoomListViewModel(roomRepository, FakeTokenStorage(username = username), appNavigator)
 
     // ─── load ─────────────────────────────────────────────────────────────────
 
@@ -84,7 +87,7 @@ class RoomListViewModelTest {
         val vm = buildViewModel(roomRepository = repo)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.error != null)
+        assertNotNull(vm.uiState.value.error)
         assertFalse(vm.uiState.value.isLoading)
     }
 
@@ -131,21 +134,15 @@ class RoomListViewModelTest {
 
     @Test
     fun createRoom_setsErrorOnFailure() = runTest {
-        val repo = FakeRoomRepository(shouldThrow = true)
+        val repo = FakeRoomRepository(shouldThrowOnCreate = true)
         val vm = buildViewModel(roomRepository = repo)
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.onRoomNameChange("New Room")
-        vm.uiState.value.let {} // clear initial error
-        val repo2 = FakeRoomRepository(shouldThrowOnCreate = true)
-        val vm2 = buildViewModel(roomRepository = repo2)
+        vm.createRoom()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        vm2.onRoomNameChange("New Room")
-        vm2.createRoom()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertNotNull(vm2.uiState.value.error)
+        assertNotNull(vm.uiState.value.error)
     }
 
     // ─── deleteRoom ────────────────────────────────────────────────────────────
@@ -179,15 +176,14 @@ class RoomListViewModelTest {
     // ─── joinRoom ──────────────────────────────────────────────────────────────
 
     @Test
-    fun joinRoom_setsJoinedRoomIdOnSuccess() = runTest {
-        val repo = FakeRoomRepository()
-        val vm = buildViewModel(roomRepository = repo)
+    fun joinRoom_navigatesToGameOnSuccess() = runTest {
+        val vm = buildViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.joinRoom("room-1")
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals("room-1", vm.uiState.value.joinedRoomId)
+        assertEquals(AppScreen.Game("room-1"), appNavigator.currentScreen.value)
         assertFalse(vm.uiState.value.isLoading)
     }
 
@@ -201,36 +197,20 @@ class RoomListViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertNotNull(vm.uiState.value.error)
-        assertNull(vm.uiState.value.joinedRoomId)
-    }
-
-    // ─── onJoinedRoomHandled ───────────────────────────────────────────────────
-
-    @Test
-    fun onJoinedRoomHandled_resetsJoinedRoomId() = runTest {
-        val repo = FakeRoomRepository()
-        val vm = buildViewModel(roomRepository = repo)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        vm.joinRoom("room-1")
-        testDispatcher.scheduler.advanceUntilIdle()
-        assertNotNull(vm.uiState.value.joinedRoomId)
-
-        vm.onJoinedRoomHandled()
-        assertNull(vm.uiState.value.joinedRoomId)
+        assertTrue(appNavigator.currentScreen.value is AppScreen.Login)
     }
 
     // ─── logout ────────────────────────────────────────────────────────────────
 
     @Test
-    fun logout_setsIsLoggedOutAndClearsStorage() = runTest {
+    fun logout_navigatesToLoginAndClearsStorage() = runTest {
         val storage = FakeTokenStorage(username = "alice")
-        val vm = RoomListViewModel(FakeRoomRepository(), storage)
+        val vm = RoomListViewModel(FakeRoomRepository(), storage, appNavigator)
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.logout()
 
-        assertTrue(vm.uiState.value.isLoggedOut)
+        assertEquals(AppScreen.Login, appNavigator.currentScreen.value)
         assertTrue(storage.cleared)
     }
 

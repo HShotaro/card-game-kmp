@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * ログイン ViewModel の iOS Interop 用インターフェース。
  * Android / Web は [LoginViewModel] を直接利用する。
+ * 画面遷移は [com.cardgame.uimodel.navigation.AppNavigator] が管理する。
  */
 interface LoginViewModelInterface {
 
@@ -33,7 +34,8 @@ interface LoginViewModelInterface {
     /**
      * 現在のモードに応じてログインまたは新規登録を実行する。
      * [LoginUiState.isLoading] が `true` の場合は無視する。
-     * 成功時は [LoginUiState.isSuccess] を `true` に、失敗時は [LoginUiState.error] にメッセージを設定する。
+     * 成功時は [com.cardgame.uimodel.navigation.AppNavigator.navigateToRooms] を呼び出す。
+     * 失敗時は [LoginUiState.error] にメッセージを設定する。
      */
     fun submit()
 }

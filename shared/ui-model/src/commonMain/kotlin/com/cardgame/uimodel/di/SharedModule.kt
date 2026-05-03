@@ -3,8 +3,8 @@ package com.cardgame.uimodel.di
 import com.cardgame.data.repositoryModule
 import com.cardgame.data.storageModule
 import com.cardgame.network.networkModule
-
 import com.cardgame.uimodel.login.LoginViewModel
+import com.cardgame.uimodel.navigation.AppNavigator
 import com.cardgame.uimodel.room.RoomListViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -14,8 +14,9 @@ import org.koin.dsl.module
  * ViewModel 層の Koin モジュール。
  */
 val viewModelModule = module {
-    viewModel { LoginViewModel(get(), get()) }
-    viewModel { RoomListViewModel(get(), get()) }
+    single { AppNavigator() }
+    viewModel { LoginViewModel(get(), get(), get()) }
+    viewModel { RoomListViewModel(get(), get(), get()) }
 }
 
 /**

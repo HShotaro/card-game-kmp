@@ -23,7 +23,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,29 +34,13 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * ルーム一覧画面。Android / Web で共有する Composable。
- *
- * @param onJoinRoom ルーム参加成功時のナビゲーションコールバック。引数は roomId
- * @param onLogout ログアウト成功時のナビゲーションコールバック
+ * 画面遷移は ViewModel が [com.cardgame.uimodel.navigation.AppNavigator] 経由で行う。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RoomsScreen(
-    onJoinRoom: (String) -> Unit,
-    onLogout: () -> Unit,
-) {
+fun RoomsScreen() {
     val viewModel: RoomListViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(uiState.joinedRoomId) {
-        uiState.joinedRoomId?.let { roomId ->
-            viewModel.onJoinedRoomHandled()
-            onJoinRoom(roomId)
-        }
-    }
-
-    LaunchedEffect(uiState.isLoggedOut) {
-        if (uiState.isLoggedOut) onLogout()
-    }
 
     Scaffold(
         topBar = {

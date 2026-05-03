@@ -15,7 +15,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,17 +26,12 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * ログイン・新規登録画面。Android / Web で共有する Composable。
- *
- * @param onLoginSuccess 認証成功時のナビゲーションコールバック
+ * 画面遷移は ViewModel が [com.cardgame.uimodel.navigation.AppNavigator] 経由で行う。
  */
 @Composable
-fun LoginScreen(onLoginSuccess: () -> Unit) {
+fun LoginScreen() {
     val viewModel: LoginViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(uiState.isSuccess) {
-        if (uiState.isSuccess) onLoginSuccess()
-    }
 
     Column(
         modifier = Modifier
