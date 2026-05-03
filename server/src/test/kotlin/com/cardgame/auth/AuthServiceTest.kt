@@ -9,7 +9,7 @@ import kotlin.test.*
 
 // ─── Fake ──────────────────────────────────────────────────────────────────
 
-private class FakeAuthRepository : ServerAuthRepository {
+private class FakeAuthRepository() : ServerAuthRepository {
     private val store = mutableMapOf<String, User>()
 
     override suspend fun findByUsername(username: String): User? = store[username]
@@ -18,6 +18,16 @@ private class FakeAuthRepository : ServerAuthRepository {
 
 // ─── Tests ─────────────────────────────────────────────────────────────────
 
+/**
+ * [AuthService] のユニットテスト。
+ *
+ * **テスト観点:**
+ * - 正常登録 → JWT 返却・ユーザーが保存される・デフォルトロールが NORMAL
+ * - username 重複 → [com.cardgame.exception.ConflictException]
+ * - バリデーション違反（username 空・長すぎ / password 短すぎ）→ [IllegalArgumentException]（Value Object）
+ * - 正常ログイン → JWT 返却
+ * - 誤パスワード / 未登録 username → [com.cardgame.exception.AuthenticationException]
+ */
 class AuthServiceTest {
 
     private lateinit var repository: FakeAuthRepository

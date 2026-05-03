@@ -120,3 +120,54 @@ interface CardGame<S : GameState, A : GameAction> {
     fun getWinner(state: S): WinResult
 }
 ```
+
+---
+
+## 画面仕様
+
+Texas Hold'em ポーカーのゲーム画面。WebSocket でリアルタイムにゲーム状態を受信し、アクションを送信する。
+
+### UI 要件
+| コンポーネント | 説明 |
+|---|---|
+| フェーズヘッダー | フェーズ名・ポット額・現在ベット額 |
+| コミュニティカード | 0〜5枚（未公開は裏向き） |
+| ホールカード | 自分の手札（相手は裏向き、ショーダウン時のみ全員公開） |
+| プレイヤー一覧 | ポジション・チップ数・ターン表示 |
+| アクションパネル | FOLD / CHECK / CALL / BET / RAISE（自分のターン時のみ） |
+| ベット額入力 | BET / RAISE 時のチップ額入力 |
+| ショーダウン結果 | 勝者・手役・ベストカード |
+| ブラインド設定 | WAITING フェーズ時の SB / BB 設定 |
+
+### WebSocket ライフサイクル
+```
+画面表示 → connect(roomId) / 画面非表示 → disconnect()
+```
+
+### 画面遷移
+```
+ロビーに戻る → ルーム一覧
+再戦         → WAITING フェーズに戻る（同画面内）
+```
+
+### プラットフォーム固有
+- **Android / Web**: `GameScreen.kt`（commonMain）で共有。`LaunchedEffect` で接続、`DisposableEffect` で切断
+- **iOS**: `PokerGameViewModelInterface` を `@KmpObservableViewModel` + `@KmpForwardAll` で Swift に公開。`onAppear` / `onDisappear` でライフサイクル管理
+- **Web**: URL `/rooms/{id}`（ブックマーク可能）。タブクローズ時に WebSocket を切断
+
+---
+
+## spec-review チェックリスト
+
+- [ ] WebSocket メッセージ型（`STATE_UPDATE` / `GAME_END` / `ACTION` 等）が実装と一致している
+- [ ] `PokerGameService.getState` が自分以外の holeCards を空リストで返している（ショーダウン前）
+- [ ] ラウンド完了判定・次フェーズ移行が rules と一致している
+- [ ] `WsClient.connect` の再接続が指数バックオフ・最大5回で行われている
+- [ ] 全フェーズ遷移（WAITING→PREFLOP→FLOP→TURN→RIVER→FINISHED）が実装されている
+
+## code-review チェックリスト
+
+- [ ] `WsServerMessage` / `WsClientMessage` が `classDiscriminator = "type"` でシリアライズされている
+- [ ] `AppJson` が `shared:network` に定義され、サーバーは独自 `ServerJson` を使用している
+- [ ] `GameRepositoryImpl`（server）が `newSuspendedTransaction` 内で DB 操作を行っている
+- [ ] KDoc が全公開 API に付与されている

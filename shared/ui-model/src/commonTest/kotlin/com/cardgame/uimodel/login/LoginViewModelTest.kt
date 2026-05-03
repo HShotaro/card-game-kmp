@@ -50,6 +50,18 @@ private class FakeTokenStorage : TokenStorage {
 
 // ─── テスト ──────────────────────────────────────────────────────────────────
 
+/**
+ * [LoginViewModel] のユニットテスト。
+ *
+ * **テスト観点:**
+ * - 初期状態: `isSubmitEnabled=false`, `isRegisterMode=false`
+ * - バリデーション: username 1〜20文字 / password 6文字以上 で `isSubmitEnabled=true`
+ * - `submit` 成功 → `isSuccess=true`・TokenStorage に token・username 保存
+ * - `submit` 失敗 → `error` にメッセージ設定
+ * - `isLoading=true` 中の `submit` を無視する
+ * - 新規登録モードでの登録成功・失敗（username 重複）
+ * - `onToggleMode` でエラーがクリアされる
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
 

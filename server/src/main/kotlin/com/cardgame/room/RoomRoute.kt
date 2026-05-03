@@ -13,22 +13,38 @@ import kotlinx.serialization.Serializable
 private data class CreateRoomRequest(val name: String)
 
 /**
- * ルーム管理ルートを登録する。全エンドポイントは JWT 認証必須。
- * - `GET  /rooms`           — ルーム一覧取得
- * - `POST /rooms`           — ルーム作成
- * - `DELETE /rooms/{id}`    — ルーム削除（NORMAL: 作成者のみ / ADMIN: 全ルーム）
- * - `POST /rooms/{id}/join` — ルーム参加
+ * ルーム管理ルートを登録する。全エンドポイントは `Authorization: Bearer <jwt>` が必要。
+ * 共通エラーレスポンス形式: `{ "error": "CODE", "message": "説明" }`
+ *
+ * ## GET /rooms
+ * レスポンス 200: `[{ "id", "name", "createdBy", "playerCount", "maxPlayers", "status" }]`
+ * - `createdBy` はユーザー名（username）
+ * - エラー: 401
+ *
+ * ## POST /rooms
+ * リクエスト: `{ "name": "My Room" }`
+ * レスポンス 201: `{ "id", "name", "createdBy", "playerCount": 0, "maxPlayers": 10, "status": "WAITING" }`
+ * - エラー: 400（name 空白）、401
+ *
+ * ## DELETE /rooms/{id}
+ * レスポンス 204
+ * - NORMAL: 自分が作成したルームのみ削除可能
+ * - ADMIN: 全ルーム削除可能
+ * - エラー: 401、403（権限なし）、404
+ *
+ * ## POST /rooms/{id}/join
+ * レスポンス 201
+ * - 最大参加人数: 10名
+ * - エラー: 400（満員）、401、404
  */
 fun Route.roomRoutes(service: RoomService) {
 
     authenticate("auth-jwt") {
 
-        /** GET /rooms — ルーム一覧取得。 */
         get("/rooms") {
             call.respond(service.getRooms())
         }
 
-        /** POST /rooms — ルーム作成。 */
         post("/rooms") {
             val principal = call.principal<JWTPrincipal>()!!
             val userId    = principal.subject!!
@@ -37,7 +53,6 @@ fun Route.roomRoutes(service: RoomService) {
             call.respond(HttpStatusCode.Created, service.createRoom(req.name, userId, username))
         }
 
-        /** DELETE /rooms/{id} — ルーム削除。ADMIN は全ルーム、NORMAL は作成者のみ削除可能。 */
         delete("/rooms/{id}") {
             val principal = call.principal<JWTPrincipal>()!!
             val userId    = principal.subject!!
@@ -47,7 +62,6 @@ fun Route.roomRoutes(service: RoomService) {
             call.respond(HttpStatusCode.NoContent)
         }
 
-        /** POST /rooms/{id}/join — ルーム参加。 */
         post("/rooms/{id}/join") {
             val userId = call.principal<JWTPrincipal>()!!.subject!!
             val roomId = call.parameters["id"]!!

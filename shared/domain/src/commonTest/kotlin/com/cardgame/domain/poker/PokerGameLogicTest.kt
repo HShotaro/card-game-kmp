@@ -5,6 +5,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/**
+ * [PokerGameLogic] のユニットテスト。
+ *
+ * **テスト観点:**
+ * - ポジション割り当て（2人・3人・BTN ローテーション）
+ * - ブラインド自動支払い（SB / BB）
+ * - `nextTurn`: 正しい次プレイヤーを返す・フォールド済みをスキップ
+ * - `isRoundComplete`: 全員アクション済み かつ ベット一致で true / BB オプション未行動は false
+ * - `postFlopFirstActor`: SB（BTN の左隣）から開始する
+ */
 class PokerGameLogicTest {
 
     // ── resolvePosition ──────────────────────────────────────

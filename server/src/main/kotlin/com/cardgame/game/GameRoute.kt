@@ -15,14 +15,22 @@ import org.koin.ktor.ext.inject
 
 /**
  * ゲーム関連の REST エンドポイントと WebSocket ルートを登録する。
+ * REST エンドポイントは `Authorization: Bearer <jwt>` が必要。
  *
- * REST:
- * - GET  `/rooms/{id}/game/state`  — ゲーム状態取得
- * - POST `/rooms/{id}/game/start`  — ゲーム開始（プリフロップ）
- * - POST `/rooms/{id}/game/restart`— 再戦
+ * ## GET /rooms/{id}/game/state
+ * レスポンス 200: `GameState`（自分の holeCards のみ。FINISHED 時のみ全員公開）
  *
- * WebSocket:
- * - WS   `/rooms/{id}/game/ws?token=<jwt>` — リアルタイム通信
+ * ## POST /rooms/{id}/game/start
+ * リクエスト: `{ "smallBlind": 5, "bigBlind": 10 }`
+ * レスポンス 200: `GameState` / WAITING フェーズ時のみ有効
+ *
+ * ## POST /rooms/{id}/game/restart
+ * レスポンス 200 / FINISHED フェーズ時のみ有効。BTN ローテーション・アクション履歴リセット
+ *
+ * ## WS /rooms/{id}/game/ws?token=\<jwt\>
+ * クライアント → サーバー: `JOIN` | `ACTION` | `START` | `RESTART` | `PING`
+ * サーバー → クライアント: `STATE_UPDATE` | `GAME_END` | `PLAYER_JOINED` | `PLAYER_LEFT` | `ERROR` | `PONG`
+ * WebSocket エラーコード: `NOT_YOUR_TURN` | `INVALID_ACTION` | `GAME_NOT_STARTED` | `GAME_ALREADY_STARTED` | `INSUFFICIENT_CHIPS`
  */
 fun Application.gameRoutes() {
     val service: PokerGameService by inject()

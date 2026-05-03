@@ -37,6 +37,20 @@ private class FakeRoomRepository : ServerRoomRepository {
 
 // ─── Tests ─────────────────────────────────────────────────────────────────
 
+/**
+ * [RoomService] のユニットテスト。
+ *
+ * **テスト観点:**
+ * - 正常作成 → [com.cardgame.domain.room.RoomSummary] 返却
+ * - name 空白 → [IllegalArgumentException]（Value Object）
+ * - 削除（作成者）→ 成功
+ * - 削除（ADMIN）→ 成功
+ * - 削除（非作成者・非 ADMIN）→ [com.cardgame.exception.ForbiddenException]
+ * - 削除（不存在）→ [com.cardgame.exception.NotFoundException]
+ * - 参加 → playerCount 増加
+ * - 参加（10名満員）→ [IllegalArgumentException]
+ * - 参加（不存在）→ [com.cardgame.exception.NotFoundException]
+ */
 class RoomServiceTest {
 
     private lateinit var repository: FakeRoomRepository

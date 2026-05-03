@@ -4,6 +4,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/**
+ * [HandEvaluator] のユニットテスト。
+ *
+ * **テスト観点:**
+ * - 全手役の判定（ロイヤルフラッシュ〜ハイカード）
+ * - ホイールストレート（A-2-3-4-5）
+ * - タイブレーカー比較（同役時のキッカー比較）
+ */
 class HandEvaluatorTest {
 
     // ── 手役判定 ────────────────────────────────────────────

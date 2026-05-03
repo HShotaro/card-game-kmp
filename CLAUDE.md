@@ -83,39 +83,36 @@ DI は Koin。ViewModel は `StateFlow<UiState>` で状態管理。iOS Interop �
 
 ## Documentation
 
+ドキュメントの方針:
+- `docs/requirement/` — **「この機能は何ができるか」** の仕様（API spec / rules / インターフェースリンク＋checklists / テスト観点）
+- `docs/server/` / `docs/kmp/` — **実装設計方針**（`/fix-feature` の計画フェーズで参照）
+
 **Requirement**
 
 | ドキュメント | 内容 |
 |---|---|
-| [docs/requirement/errors.md](docs/requirement/errors.md) | 共通エラーレスポンス定義 |
-| [docs/requirement/login/api_spec.md](docs/requirement/login/api_spec.md) | 認証 API 仕様 |
-| [docs/requirement/login/interfaces.md](docs/requirement/login/interfaces.md) | 認証インターフェース・TokenStorage・LoginViewModel |
-| [docs/requirement/login/test_cases.md](docs/requirement/login/test_cases.md) | 認証・TokenStorage テストケース |
-| [docs/requirement/rooms/api_spec.md](docs/requirement/rooms/api_spec.md) | ルーム管理 API 仕様 |
-| [docs/requirement/rooms/interfaces.md](docs/requirement/rooms/interfaces.md) | ルーム管理インターフェース・RoomListViewModel |
-| [docs/requirement/rooms/test_cases.md](docs/requirement/rooms/test_cases.md) | ルーム管理テストケース |
+| [docs/requirement/login/rules.md](docs/requirement/login/rules.md) | 認証ビジネスルール（バリデーション・ロール・JWT） |
+| [docs/requirement/login/interfaces.md](docs/requirement/login/interfaces.md) | 認証インターフェースリンク・画面仕様・レビューチェックリスト |
+| [docs/requirement/rooms/rules.md](docs/requirement/rooms/rules.md) | ルーム管理ビジネスルール（最大人数・削除権限・冪等性） |
+| [docs/requirement/rooms/interfaces.md](docs/requirement/rooms/interfaces.md) | ルームインターフェースリンク・画面仕様・レビューチェックリスト |
 | [docs/requirement/games/texas_holdem/rules.md](docs/requirement/games/texas_holdem/rules.md) | Texas Hold'em ルール・手役・チップ管理 |
-| [docs/requirement/games/texas_holdem/api_spec.md](docs/requirement/games/texas_holdem/api_spec.md) | ゲーム API・WebSocket プロトコル |
-| [docs/requirement/games/texas_holdem/test_cases.md](docs/requirement/games/texas_holdem/test_cases.md) | HandEvaluator・ベッティング テストケース |
+| [docs/requirement/games/texas_holdem/interfaces.md](docs/requirement/games/texas_holdem/interfaces.md) | ゲームインターフェースリンク・画面仕様・レビューチェックリスト |
 
-**Server**
+**Server（実装設計方針）**
 
 | ドキュメント | 内容 |
 |---|---|
-| [docs/server/architecture.md](docs/server/architecture.md) | 全体設計・Ktor プラグイン・エラーハンドリング |
-| [docs/server/auth/auth.md](docs/server/auth/auth.md) | JWT 認証・登録・ログイン |
-| [docs/server/room/room.md](docs/server/room/room.md) | ルーム CRUD・参加 |
-| [docs/server/game/game.md](docs/server/game/game.md) | ゲームサービス・WebSocket 実装 |
+| [docs/server/architecture.md](docs/server/architecture.md) | 全体設計・Ktor プラグイン・エラーハンドリング方針 |
+| [docs/server/auth/auth.md](docs/server/auth/auth.md) | 認証モジュール設計方針 |
+| [docs/server/room/room.md](docs/server/room/room.md) | ルーム管理モジュール設計方針 |
+| [docs/server/game/game.md](docs/server/game/game.md) | ゲームサービス・WebSocket 設計方針 |
 | [docs/server/database/schema.md](docs/server/database/schema.md) | Exposed テーブル定義・ER 図 |
 
-**KMP**
+**KMP（実装設計方針）**
 
 | ドキュメント | 内容 |
 |---|---|
-| [docs/kmp/shared/architecture.md](docs/kmp/shared/architecture.md) | shared モジュール構成・WsClient・DI |
-| [docs/kmp/android/architecture.md](docs/kmp/android/architecture.md) | Android アーキテクチャ |
-| [docs/kmp/android/feature/](docs/kmp/android/feature/) | Android 画面仕様（login / room_list / game） |
-| [docs/kmp/ios/architecture.md](docs/kmp/ios/architecture.md) | iOS アーキテクチャ・HSMacro |
-| [docs/kmp/ios/feature/](docs/kmp/ios/feature/) | iOS 画面仕様（login / room_list / game） |
-| [docs/kmp/web/architecture.md](docs/kmp/web/architecture.md) | Web アーキテクチャ・SEO 対策 |
-| [docs/kmp/web/feature/](docs/kmp/web/feature/) | Web 画面仕様（login / room_list / game） |
+| [docs/kmp/shared/architecture.md](docs/kmp/shared/architecture.md) | shared モジュール構成・WsClient・DI 設計方針 |
+| [docs/kmp/android/architecture.md](docs/kmp/android/architecture.md) | Android アーキテクチャ設計方針 |
+| [docs/kmp/ios/architecture.md](docs/kmp/ios/architecture.md) | iOS アーキテクチャ・HSMacro 設計方針 |
+| [docs/kmp/web/architecture.md](docs/kmp/web/architecture.md) | Web アーキテクチャ・SEO 設計方針 |
