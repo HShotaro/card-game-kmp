@@ -23,6 +23,7 @@ androidx-navigation = "2.8.4"
 navigation3 = "1.1.1"
 jbcrypt = "0.4"
 dokka = "1.9.20"
+kotlinx-html = "0.11.0"
 
 [libraries]
 # Kotlin test
@@ -91,6 +92,9 @@ koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
 koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
+
+# kotlinx-html
+kotlinx-html = { module = "org.jetbrains.kotlinx:kotlinx-html", version.ref = "kotlinx-html" }
 
 # Multiplatform Settings
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }

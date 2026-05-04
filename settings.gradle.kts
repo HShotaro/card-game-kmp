@@ -36,6 +36,7 @@ dependencyResolutionManagement {
 
 include(":server")
 include(":composeApp")
+include(":webApp")
 include(":shared")
 include(":shared:core")
 include(":shared:domain")

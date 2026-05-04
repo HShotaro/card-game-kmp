@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.kotlinxSerialization)
@@ -13,8 +11,8 @@ kotlin {
     iosX64()
     iosArm64()
     iosSimulatorArm64()
-    jvm()                  // :server から参照するため
-    wasmJs { browser() }
+    jvm()
+    js { browser() }
 
     sourceSets {
         commonMain.dependencies {

@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -12,7 +10,7 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     jvm()
-    wasmJs { browser() }
+    js { browser() }
 
     sourceSets {
         commonMain.dependencies {
@@ -37,7 +35,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        wasmJsMain.dependencies {
+        jsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
         commonTest.dependencies {
