@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cardgame.domain.auth.AuthException
 import com.cardgame.domain.auth.ClientAuthRepository
+import com.cardgame.domain.auth.RawPassword
 import com.cardgame.domain.auth.TokenStorage
+import com.cardgame.domain.auth.Username
 import com.cardgame.uimodel.navigation.AppNavigator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,10 +49,12 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
+                val username = Username.of(state.username)
+                val password = RawPassword.of(state.password)
                 val token = if (state.isRegisterMode) {
-                    authRepository.register(state.username, state.password)
+                    authRepository.register(username, password)
                 } else {
-                    authRepository.login(state.username, state.password)
+                    authRepository.login(username, password)
                 }
                 tokenStorage.saveToken(token)
                 tokenStorage.saveUsername(state.username)
@@ -65,5 +69,5 @@ class LoginViewModel(
     }
 
     private fun isValid(username: String, password: String): Boolean =
-        username.length in 1..20 && password.length >= 6
+        runCatching { Username.of(username); RawPassword.of(password) }.isSuccess
 }

@@ -2,7 +2,9 @@ package com.cardgame.uimodel.login
 
 import com.cardgame.domain.auth.AuthException
 import com.cardgame.domain.auth.ClientAuthRepository
+import com.cardgame.domain.auth.RawPassword
 import com.cardgame.domain.auth.TokenStorage
+import com.cardgame.domain.auth.Username
 import com.cardgame.uimodel.navigation.AppNavigator
 import com.cardgame.uimodel.navigation.AppScreen
 import kotlinx.coroutines.CompletableDeferred
@@ -29,12 +31,12 @@ private class FakeAuthRepository(
     var loginCallCount = 0
     var registerCallCount = 0
 
-    override suspend fun login(username: String, password: String): String {
+    override suspend fun login(username: Username, password: RawPassword): String {
         loginCallCount++
         return loginResult()
     }
 
-    override suspend fun register(username: String, password: String): String {
+    override suspend fun register(username: Username, password: RawPassword): String {
         registerCallCount++
         return registerResult()
     }
