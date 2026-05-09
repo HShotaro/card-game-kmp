@@ -1,0 +1,353 @@
+openapi: "3.0.3"
+info:
+  title: Card Game KMP API
+  description: Texas Hold'em カードゲームの REST API
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:8080
+    description: ローカル開発サーバー
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "POST /auth/login で取得した JWT トークンを設定してください"
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: alice
+        password:
+          type: string
+          minLength: 6
+          example: pass12
+
+    RegisterResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        username:
+          type: string
+          example: alice
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: alice
+        password:
+          type: string
+          example: pass12
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    RoomSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Alice's Room"
+        createdBy:
+          type: string
+          example: alice
+        playerCount:
+          type: integer
+          example: 2
+        maxPlayers:
+          type: integer
+          example: 10
+        status:
+          type: string
+          example: WAITING
+
+    CreateRoomRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: "Alice's Room"
+
+    PlayerState:
+      type: object
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+        holeCards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+        isActive:
+          type: boolean
+        chips:
+          type: integer
+        roundBet:
+          type: integer
+        position:
+          type: string
+          nullable: true
+
+    Card:
+      type: object
+      properties:
+        suit:
+          type: string
+          enum: [SPADE, HEART, DIAMOND, CLUB]
+        rank:
+          type: string
+          enum: [TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, JACK, QUEEN, KING, ACE]
+
+    GameState:
+      type: object
+      properties:
+        gameId:
+          type: string
+        roomId:
+          type: string
+        phase:
+          type: string
+          enum: [WAITING, PREFLOP, FLOP, TURN, RIVER, FINISHED]
+        communityCards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+        pot:
+          type: integer
+        currentBet:
+          type: integer
+        currentTurnUserId:
+          type: string
+          nullable: true
+        smallBlind:
+          type: integer
+        bigBlind:
+          type: integer
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayerState'
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+
+paths:
+  /auth/register:
+    post:
+      tags: [認証]
+      summary: ユーザー登録
+      description: 新しいユーザーを登録し、JWT トークンを返す。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: バリデーションエラー（ユーザー名・パスワードの形式不正）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: ユーザー名が既に使用されている
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags: [認証]
+      summary: ログイン
+      description: ユーザー名とパスワードで認証し、JWT トークンを返す。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: ログイン成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: 認証失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rooms:
+    get:
+      tags: [ルーム]
+      summary: ルーム一覧取得
+      description: 現在存在する全ルームを取得する。
+      responses:
+        '200':
+          description: ルーム一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoomSummary'
+
+    post:
+      tags: [ルーム]
+      summary: ルーム作成
+      description: 新しいルームを作成する。作成者は自動的にオーナーになる。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomRequest'
+      responses:
+        '201':
+          description: 作成成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomSummary'
+        '400':
+          description: ルーム名が空
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rooms/{id}:
+    delete:
+      tags: [ルーム]
+      summary: ルーム削除
+      description: |
+        指定ルームを削除する。
+        NORMAL ユーザーは自分が作成したルームのみ削除可能。ADMIN は全ルームを削除可能。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: 削除成功
+        '403':
+          description: 権限なし（他ユーザーのルームを削除しようとした）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: ルームが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rooms/{id}/join:
+    post:
+      tags: [ルーム]
+      summary: ルーム参加
+      description: |
+        指定ルームに参加する。参加後は WebSocket（`WS /rooms/{id}/game/ws`）に接続してゲームに参加する。
+        最大10人まで参加可能。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 参加成功
+        '400':
+          description: ルームが満員（10人上限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: ルームが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rooms/{id}/game/state:
+    get:
+      tags: [ゲーム]
+      summary: ゲーム状態取得
+      description: |
+        指定ルームの現在のゲーム状態を取得する。
+        自分のホールカードのみ返され、相手のホールカードはショーダウン（FINISHED）時のみ公開される。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ゲーム状態
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameState'
+        '404':
+          description: ゲームが見つからない
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
