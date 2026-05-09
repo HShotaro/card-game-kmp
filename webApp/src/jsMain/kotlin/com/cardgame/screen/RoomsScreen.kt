@@ -45,6 +45,7 @@ fun renderRoomsScreen(root: HTMLElement, viewModel: RoomListViewModel, scope: Co
                 disabled = true
                 +"作成"
             }
+            button(classes = "btn-outline btn-small") { id = "refresh-btn"; +"更新" }
         }
 
         p("error-msg") { id = "rooms-error" }
@@ -54,12 +55,14 @@ fun renderRoomsScreen(root: HTMLElement, viewModel: RoomListViewModel, scope: Co
 
     val roomNameInput = document.getElementById("room-name-input") as HTMLInputElement
     val createBtn     = document.getElementById("create-room-btn") as HTMLButtonElement
+    val refreshBtn    = document.getElementById("refresh-btn")     as HTMLElement
     val logoutBtn     = document.getElementById("logout-btn")      as HTMLElement
     val errorEl       = document.getElementById("rooms-error")     as HTMLElement
     val roomListEl    = document.getElementById("room-list")       as HTMLElement
 
     roomNameInput.oninput = { viewModel.onRoomNameChange(roomNameInput.value); Unit }
     createBtn.onclick     = { viewModel.createRoom(); Unit }
+    refreshBtn.onclick    = { viewModel.load(); Unit }
     logoutBtn.onclick     = { viewModel.logout(); Unit }
 
     scope.launch {

@@ -78,10 +78,10 @@ class RoomRepositoryImpl : ServerRoomRepository {
             Rooms.deleteWhere { Rooms.id eq id }
         }
 
-    override suspend fun incrementPlayerCount(roomId: String): Unit =
+    override suspend fun setPlayerCount(roomId: String, count: Int): Unit =
         newSuspendedTransaction {
             Rooms.update({ Rooms.id eq roomId }) {
-                it.update(playerCount, playerCount + 1)
+                it[playerCount] = count
             }
         }
 

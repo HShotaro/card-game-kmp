@@ -42,11 +42,14 @@ class WsClient(private val httpClient: HttpClient) {
             urlString = "${AppConfig.wsUrl}/rooms/$roomId/game/ws?token=$token"
         ) {
             mutex.withLock { sessions[roomId] = this }
+            // 接続確立後すぐに JOIN を送信して現在のゲーム状態を要求する
+            val joinText = AppJson.encodeToString<WsClientMessage>(WsClientMessage.Join)
+            send(Frame.Text(joinText))
             try {
                 for (frame in incoming) {
                     if (frame is Frame.Text) {
                         val decoded = runCatching {
-                            AppJson.decodeFromString(WsServerMessage.serializer(), frame.readText())
+                            AppJson.decodeFromString<WsServerMessage>(frame.readText())
                         }.getOrNull()
                         if (decoded != null) emit(decoded)
                     }
@@ -55,7 +58,7 @@ class WsClient(private val httpClient: HttpClient) {
                 mutex.withLock { sessions.remove(roomId) }
             }
         }
-    }.retryWhen { cause, attempt ->
+    }.retryWhen { _, attempt ->
         delay(minOf(1_000L shl attempt.toInt(), 32_000L))
         attempt < 5
     }
@@ -69,7 +72,7 @@ class WsClient(private val httpClient: HttpClient) {
      */
     suspend fun send(roomId: String, msg: WsClientMessage) {
         val session = mutex.withLock { sessions[roomId] } ?: return
-        val text = AppJson.encodeToString(WsClientMessage.serializer(), msg)
+        val text = AppJson.encodeToString<WsClientMessage>(msg)
         session.send(Frame.Text(text))
     }
 

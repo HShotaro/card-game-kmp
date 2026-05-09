@@ -12,6 +12,14 @@ kotlin {
     jvm()
     js { browser() }
 
+    // JS / iOS / JVM 共有: localhost をデフォルト URL とする
+    val nonAndroidMain by sourceSets.creating {
+        dependsOn(sourceSets.commonMain.get())
+    }
+    sourceSets.iosMain.get().dependsOn(nonAndroidMain)
+    sourceSets.jvmMain.get().dependsOn(nonAndroidMain)
+    sourceSets.jsMain.get().dependsOn(nonAndroidMain)
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.multiplatform.settings)
@@ -36,6 +44,17 @@ buildkonfig {
             com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING,
             "WS_URL",
             System.getenv("WS_URL") ?: "ws://localhost:8080"
+        )
+        // Android エミュレーター用（10.0.2.2 = ホスト Mac）
+        buildConfigField(
+            com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING,
+            "ANDROID_BASE_URL",
+            System.getenv("ANDROID_BASE_URL") ?: "http://10.0.2.2:8080"
+        )
+        buildConfigField(
+            com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING,
+            "ANDROID_WS_URL",
+            System.getenv("ANDROID_WS_URL") ?: "ws://10.0.2.2:8080"
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.cardgame.game
 
+import com.cardgame.domain.auth.ServerAuthRepository
 import com.cardgame.domain.card.*
 import com.cardgame.domain.poker.*
 import java.util.UUID
@@ -8,9 +9,13 @@ import java.util.UUID
  * [PokerGameService] の実装クラス。
  * ゲームロジックは `:shared:domain` の [HandEvaluator] と [PokerGameLogic] を利用する。
  *
- * @param repository ゲームデータへのアクセスを提供する [GamePersistenceRepository]
+ * @param repository ゲームデータへのアクセスを提供する [ServerGameRepository]
+ * @param userRepository ユーザー名取得用の [ServerAuthRepository]
  */
-class PokerGameServiceImpl(private val repository: ServerGameRepository) : PokerGameService {
+class PokerGameServiceImpl(
+    private val repository: ServerGameRepository,
+    private val userRepository: ServerAuthRepository,
+) : PokerGameService {
 
     override suspend fun getState(roomId: String, requestUserId: String): GameState {
         val game    = repository.findGameByRoomId(roomId)   ?: error("Game not found: $roomId")
@@ -21,6 +26,7 @@ class PokerGameServiceImpl(private val repository: ServerGameRepository) : Poker
             val showCards = p.userId == requestUserId || game.phase == GamePhase.FINISHED
             PlayerState(
                 userId      = p.userId,
+                username    = userRepository.findById(p.userId)?.username ?: p.userId,
                 holeCards   = if (showCards) parseCards(p.holeCardsEncoded) else emptyList(),
                 isActive    = p.isActive,
                 chips       = p.chips,
@@ -191,6 +197,30 @@ class PokerGameServiceImpl(private val repository: ServerGameRepository) : Poker
         return getState(roomId, userId)
     }
 
+    override suspend fun joinGame(roomId: String, userId: String): GameState {
+        val game = repository.findGameByRoomId(roomId) ?: run {
+            // ゲームが存在しない場合は WAITING 状態で新規作成する
+            val newGame = GameEntity(
+                id     = java.util.UUID.randomUUID().toString(),
+                roomId = roomId,
+                phase  = GamePhase.WAITING,
+            )
+            repository.saveGame(newGame)
+            newGame
+        }
+        // 未参加の場合はプレイヤーを追加する
+        if (repository.findPlayerByGameIdAndUserId(game.id, userId) == null) {
+            repository.savePlayer(
+                PlayerEntity(
+                    id     = java.util.UUID.randomUUID().toString(),
+                    gameId = game.id,
+                    userId = userId,
+                )
+            )
+        }
+        return getState(roomId, userId)
+    }
+
     override suspend fun restart(roomId: String): GameState {
         val game       = repository.findGameByRoomId(roomId) ?: error("Game not found: $roomId")
         check(game.phase == GamePhase.FINISHED) { "Game is not finished yet" }
@@ -210,6 +240,31 @@ class PokerGameServiceImpl(private val repository: ServerGameRepository) : Poker
         repository.resetPlayers(game.id)
         repository.deleteActionsByGameId(game.id)
         return getState(roomId, allPlayers.first().userId)
+    }
+
+    override suspend fun getGameResult(roomId: String): GameResult? {
+        val game = repository.findGameByRoomId(roomId) ?: return null
+        if (game.phase != GamePhase.FINISHED) return null
+
+        val players = repository.findPlayersByGameId(game.id)
+        val community = parseCards(game.communityCardsEncoded)
+
+        return if (community.isEmpty()) {
+            // フォールドによる終了: 残った1人が勝者
+            val winner = players.maxByOrNull { it.chips } ?: return null
+            GameResult(winnerId = winner.userId, handRank = "相手のフォールド", bestCards = emptyList())
+        } else {
+            // ショーダウン: 最強ハンドを持つプレイヤーが勝者
+            val results = players.filter { it.holeCardsEncoded.isNotBlank() }.map { p ->
+                Pair(p.userId, HandEvaluator.evaluate(parseCards(p.holeCardsEncoded), community))
+            }
+            val winner = results.maxWith(PokerGameLogic.handComparator()) ?: return null
+            GameResult(
+                winnerId  = winner.first,
+                handRank  = winner.second.rank.displayName,
+                bestCards = winner.second.bestCards,
+            )
+        }
     }
 
     // ── 内部処理 ────────────────────────────────────────────
@@ -302,8 +357,68 @@ class PokerGameServiceImpl(private val repository: ServerGameRepository) : Poker
  * インターフェース契約の詳細は `docs/requirement/games/texas_holdem/interfaces.md` を参照。
  */
 interface PokerGameService {
+
+    /**
+     * 指定ルームの現在のゲーム状態を取得する。
+     * 自分のホールカードのみ含まれる（FINISHED フェーズは全員公開）。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param requestUserId リクエストしたプレイヤーの userId
+     * @return 現在の [GameState]
+     * @throws IllegalStateException ゲームが存在しない場合
+     */
     suspend fun getState(roomId: String, requestUserId: String): GameState
+
+    /**
+     * プレイヤーをゲームに参加させる。ゲームが存在しない場合は WAITING 状態で新規作成する。
+     * 既に参加済みの場合は何もしない。接続時・JOIN メッセージ受信時に呼び出す。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param userId 参加するプレイヤーの userId
+     * @return 参加後の [GameState]
+     */
+    suspend fun joinGame(roomId: String, userId: String): GameState
+
+    /**
+     * ゲームを開始する（WAITING → PREFLOP）。
+     * ホールカード配布・ブラインド自動支払い・BTN ローテーションを行う。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param smallBlind スモールブラインドのチップ額
+     * @param bigBlind ビッグブラインドのチップ額（SB 以上であること）
+     * @return 開始後の [GameState]
+     * @throws IllegalStateException ゲームが存在しない・WAITING フェーズでない・参加人数が 2 未満の場合
+     */
     suspend fun startGame(roomId: String, smallBlind: Int, bigBlind: Int): GameState
+
+    /**
+     * プレイヤーのアクションを処理し、次の状態へ進める。
+     * ラウンド完了時は次フェーズへ自動移行し、全員フォールド時はゲームを終了する。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param userId アクションを行うプレイヤーの userId
+     * @param action 実行するアクション（種類・金額）
+     * @return アクション後の [GameState]
+     * @throws IllegalStateException 対象ゲームが存在しない・アクティブなベッティングラウンドがない・自分のターンでない場合
+     */
     suspend fun performAction(roomId: String, userId: String, action: PlayerAction): GameState
+
+    /**
+     * 再戦を開始する（FINISHED → WAITING）。
+     * チップを引き継ぎ、BTN を次のプレイヤーへローテーションし、アクション履歴をリセットする。
+     *
+     * @param roomId 対象ルームの識別子
+     * @return リセット後の [GameState]
+     * @throws IllegalStateException ゲームが存在しない・FINISHED フェーズでない場合
+     */
     suspend fun restart(roomId: String): GameState
+
+    /**
+     * ゲーム終了時の結果を返す。FINISHED フェーズでない場合は `null` を返す。
+     * フォールドによる終了は手役 "相手のフォールド"、ショーダウンは最強ハンドの評価結果を返す。
+     *
+     * @param roomId 対象ルームの識別子
+     * @return [GameResult]、ゲームが終了していない場合は `null`
+     */
+    suspend fun getGameResult(roomId: String): GameResult?
 }

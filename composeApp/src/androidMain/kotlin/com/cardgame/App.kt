@@ -14,12 +14,17 @@ import com.cardgame.screen.RoomsScreen
 import com.cardgame.theme.AppTheme
 import com.cardgame.uimodel.navigation.AppNavigator
 import com.cardgame.uimodel.navigation.AppScreen
+import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
 /** Android ルート定義。NavKey を実装し Navigation3 の back stack で管理する。 */
+@Serializable
 sealed interface AppRoute : NavKey {
+    @Serializable
     data object Login : AppRoute
+    @Serializable
     data object Rooms : AppRoute
+    @Serializable
     data class Game(val roomId: String) : AppRoute
 }
 

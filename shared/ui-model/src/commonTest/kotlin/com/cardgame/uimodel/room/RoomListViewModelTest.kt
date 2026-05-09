@@ -266,5 +266,7 @@ private class FakeTokenStorage(private val username: String = "") :
     override fun saveToken(token: String) {}
     override fun getUsername(): String? = username.ifEmpty { null }
     override fun saveUsername(username: String) {}
+    override fun getUserId(): String? = "user-123"
+    override fun saveUserId(userId: String) {}
     override fun clear() { cleared = true }
 }

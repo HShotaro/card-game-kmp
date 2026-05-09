@@ -24,6 +24,7 @@
 
 .create-room-form .form-group { flex: 1; margin-bottom: 0; }
 .create-room-form input { padding: 10px 12px; }
+.create-room-form button { width: auto; }
 
 .room-list {
     padding: 8px 16px;

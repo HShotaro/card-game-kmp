@@ -12,6 +12,21 @@ import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransacti
  */
 class AuthRepositoryImpl : ServerAuthRepository {
 
+    override suspend fun findById(id: String): User? =
+        newSuspendedTransaction {
+            Users.selectAll()
+                .where { Users.id eq id }
+                .singleOrNull()
+                ?.let { row ->
+                    User(
+                        id       = row[Users.id],
+                        username = row[Users.username],
+                        password = row[Users.password],
+                        role     = row[Users.role],
+                    )
+                }
+        }
+
     override suspend fun findByUsername(username: String): User? =
         newSuspendedTransaction {
             Users.selectAll()

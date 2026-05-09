@@ -57,14 +57,16 @@ interface ServerRoomRepository {
     suspend fun delete(id: String)
 
     /**
-     * ルームの参加人数を 1 増加させる。
+     * ルームの参加人数を指定値に設定する。
+     * WebSocket 接続/切断時に実際の接続数で同期するために使用する。
      *
      * @param roomId 対象ルームの識別子
+     * @param count 設定する参加人数
      */
-    suspend fun incrementPlayerCount(roomId: String)
+    suspend fun setPlayerCount(roomId: String, count: Int)
 
     /**
-     * ルームの現在の参加人数を返す。
+     * ルームの現在の参加人数を返す。参加上限チェック（最大10人）に使用する。
      *
      * @param roomId 対象ルームの識別子
      * @return 現在の参加人数

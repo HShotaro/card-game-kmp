@@ -24,6 +24,14 @@ data class User(
 interface ServerAuthRepository {
 
     /**
+     * ユーザー ID でユーザーを検索する。
+     *
+     * @param id 検索するユーザーの識別子（UUID）
+     * @return 見つかった [User]、存在しない場合は `null`
+     */
+    suspend fun findById(id: String): User?
+
+    /**
      * ユーザー名でユーザーを検索する。
      *
      * @param username 検索するユーザー名

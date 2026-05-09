@@ -49,6 +49,8 @@ private class FakeTokenStorage : TokenStorage {
     override fun saveToken(token: String) { store["token"] = token }
     override fun getUsername(): String? = store["username"]
     override fun saveUsername(username: String) { store["username"] = username }
+    override fun getUserId(): String? = store["user_id"]
+    override fun saveUserId(userId: String) { store["user_id"] = userId }
     override fun clear() { store.clear() }
 }
 
@@ -176,14 +178,25 @@ class LoginViewModelTest {
         assertNull(viewModel.uiState.value.error)
     }
 
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     @Test
     fun submit_loginSuccess_savesToTokenStorage() = runTest {
+        val userId = "user-123"
+        val payloadJson = """{"sub":"$userId","username":"alice"}"""
+        val payload = kotlin.io.encoding.Base64.UrlSafe
+            .withPadding(kotlin.io.encoding.Base64.PaddingOption.ABSENT)
+            .encode(payloadJson.encodeToByteArray())
+        val fakeToken = "header.$payload.signature"
+
+        authRepository = FakeAuthRepository(loginResult = { fakeToken })
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
 
-        assertEquals("fake-token", tokenStorage.getToken())
+        assertEquals(fakeToken, tokenStorage.getToken())
         assertEquals("alice", tokenStorage.getUsername())
+        assertEquals(userId, tokenStorage.getUserId())
     }
 
     @Test

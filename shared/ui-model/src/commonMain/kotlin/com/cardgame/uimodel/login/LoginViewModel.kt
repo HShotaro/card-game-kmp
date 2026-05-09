@@ -8,6 +8,8 @@ import com.cardgame.domain.auth.RawPassword
 import com.cardgame.domain.auth.TokenStorage
 import com.cardgame.domain.auth.Username
 import com.cardgame.uimodel.navigation.AppNavigator
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +60,7 @@ class LoginViewModel(
                 }
                 tokenStorage.saveToken(token)
                 tokenStorage.saveUsername(state.username)
+                extractUserIdFromJwt(token)?.let { tokenStorage.saveUserId(it) }
                 _uiState.update { it.copy(isLoading = false) }
                 appNavigator.navigateToRooms()
             } catch (e: AuthException) {
@@ -71,3 +74,21 @@ class LoginViewModel(
     private fun isValid(username: String, password: String): Boolean =
         runCatching { Username.of(username); RawPassword.of(password) }.isSuccess
 }
+
+/**
+ * JWT のペイロード部分をデコードし、`sub` クレーム（userId）を返す。
+ * デコードまたはパースに失敗した場合は `null` を返す。
+ *
+ * @param token JWT トークン文字列
+ * @return JWT `sub` クレームの値。失敗時は `null`
+ */
+@OptIn(ExperimentalEncodingApi::class)
+internal fun extractUserIdFromJwt(token: String): String? = runCatching {
+    val payload = token.split(".").getOrNull(1) ?: return null
+    // JWT base64url は無パディング。ABSENT_OPTIONAL でパディングの有無を問わずデコードする
+    val decoded = Base64.UrlSafe
+        .withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+        .decode(payload)
+        .decodeToString()
+    Regex(""""sub"\s*:\s*"([^"]+)"""").find(decoded)?.groupValues?.getOrNull(1)
+}.getOrNull()

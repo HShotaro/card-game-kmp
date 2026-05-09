@@ -103,7 +103,19 @@ fun RoomsScreen() {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (uiState.rooms.isEmpty() && !uiState.isLoading) {
+                        item {
+                            Text(
+                                text = "ルームがありません",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     items(uiState.rooms, key = { it.id }) { room ->
                         RoomItem(
                             room = room,

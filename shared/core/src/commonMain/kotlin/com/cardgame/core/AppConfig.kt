@@ -2,12 +2,14 @@ package com.cardgame.core
 
 /**
  * アプリケーション設定の公開アクセサ。
- * [BuildKonfig] の `internal` 制約を回避し、他モジュールから参照できるようにする。
+ * プラットフォームごとに `actual` で接続先 URL を切り替える。
+ * - Android エミュレーター: `10.0.2.2`（ホスト Mac へのループバック）
+ * - Web / iOS / JVM: `localhost`（BuildKonfig の値）
  */
-object AppConfig {
-    /** REST API のベース URL（例: `http://localhost:8080`） */
-    val baseUrl: String get() = BuildKonfig.BASE_URL
+expect object AppConfig {
+    /** REST API のベース URL */
+    val baseUrl: String
 
-    /** WebSocket のベース URL（例: `ws://localhost:8080`） */
-    val wsUrl: String get() = BuildKonfig.WS_URL
+    /** WebSocket のベース URL */
+    val wsUrl: String
 }
