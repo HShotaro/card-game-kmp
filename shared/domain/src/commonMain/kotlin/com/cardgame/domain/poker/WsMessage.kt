@@ -10,8 +10,6 @@ import kotlinx.serialization.Serializable
 /**
  * サーバーからクライアントへ送信する WebSocket メッセージ。
  * `type` フィールドで種別を識別する（`@SerialName` に対応）。
- *
- * 詳細は `docs/requirement/games/texas_holdem/api_spec.md` を参照。
  */
 @Serializable
 sealed class WsServerMessage {
@@ -56,6 +54,43 @@ sealed class WsServerMessage {
     @Serializable
     @SerialName("GAME_RESET")
     object GameReset : WsServerMessage()
+
+    /**
+     * ゲーム開始・再戦の提案通知。提案者が [Propose] を送信した後にブロードキャストされる。
+     * 全員が準備完了になるまでこのメッセージで [readyUserIds] が更新される。
+     *
+     * @property proposerUserId 提案したプレイヤーの userId
+     * @property smallBlind 提案されたスモールブラインド額
+     * @property bigBlind 提案されたビッグブラインド額
+     * @property readyUserIds 「準備完了」を押したプレイヤーの userId リスト
+     */
+    @Serializable
+    @SerialName("PROPOSAL")
+    data class Proposal(
+        val proposerUserId: String,
+        val smallBlind: Int,
+        val bigBlind: Int,
+        val readyUserIds: List<String>,
+    ) : WsServerMessage()
+
+    /**
+     * 提案がキャンセルされたことを通知する。
+     * クライアントは受信時に proposal・readyUserIds をクリアする。
+     */
+    @Serializable
+    @SerialName("PROPOSAL_CANCELLED")
+    object ProposalCancelled : WsServerMessage()
+
+    /**
+     * 全員が準備完了になったときに送信されるカウントダウン通知。
+     * クライアントはこの秒数からローカルでカウントダウン表示を行う。
+     * サーバーも同秒数後に自動でゲームを開始する。
+     *
+     * @property seconds カウントダウンの秒数（例: 5）
+     */
+    @Serializable
+    @SerialName("COUNTDOWN")
+    data class Countdown(val seconds: Int) : WsServerMessage()
 }
 
 // ────────────────────────────────────────────────────────
@@ -83,25 +118,32 @@ sealed class WsClientMessage {
     data class Action(val action: PlayerAction) : WsClientMessage()
 
     /**
-     * ゲームを開始する（プリフロップ）。
+     * ゲーム開始または再戦を提案する。
+     * WAITING フェーズ（初回開始）と FINISHED フェーズ（再戦）の両方で使用する。
+     * サーバーは全接続プレイヤーへ [WsServerMessage.Proposal] をブロードキャストする。
      *
      * @property smallBlind スモールブラインドのチップ額
      * @property bigBlind ビッグブラインドのチップ額
      */
     @Serializable
-    @SerialName("START")
-    data class Start(val smallBlind: Int = 5, val bigBlind: Int = 10) : WsClientMessage()
+    @SerialName("PROPOSE")
+    data class Propose(val smallBlind: Int = 5, val bigBlind: Int = 10) : WsClientMessage()
 
     /**
-     * 再戦リクエスト。[GameState.phase] が [GamePhase.FINISHED] の場合のみ有効。
-     * サーバー側で RESTART → START をアトミックに処理する。
-     *
-     * @property smallBlind 次ゲームのスモールブラインド額
-     * @property bigBlind 次ゲームのビッグブラインド額
+     * 提案への準備完了を通知する。
+     * 全員が送信すると [WsServerMessage.Countdown] が配信され、指定秒後にゲームが開始される。
      */
     @Serializable
-    @SerialName("RESTART")
-    data class Restart(val smallBlind: Int = 5, val bigBlind: Int = 10) : WsClientMessage()
+    @SerialName("READY")
+    object Ready : WsClientMessage()
+
+    /**
+     * 現在の提案をキャンセルする。提案が存在しない場合は何もしない。
+     * サーバーは全員へ [WsServerMessage.ProposalCancelled] をブロードキャストする。
+     */
+    @Serializable
+    @SerialName("CANCEL_PROPOSE")
+    object CancelPropose : WsClientMessage()
 
     /** 接続維持用の疎通確認。サーバーは [WsServerMessage.Pong] を返す。 */
     @Serializable

@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.cardgame.domain.auth.TokenStorage
 import com.cardgame.domain.poker.ActionType
 import com.cardgame.domain.poker.ClientGameRepository
+import com.cardgame.domain.poker.GamePhase
 import com.cardgame.domain.poker.PlayerAction
 import com.cardgame.domain.poker.WsClientMessage
 import com.cardgame.domain.poker.WsServerMessage
 import com.cardgame.uimodel.navigation.AppNavigator
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,11 +43,12 @@ class PokerGameViewModel(
     /** 現在実行中の WebSocket 受信 Job。二重接続を防ぐために使用する。 */
     private var connectJob: Job? = null
 
+    /** カウントダウン表示用 Job。新しいカウントダウン開始時にキャンセルする。 */
+    private var countdownJob: Job? = null
+
     /**
      * WebSocket に接続してゲーム状態の受信を開始する。
      * 既に接続中の場合は前の Job をキャンセルしてから再接続する。
-     * [WsClient][com.cardgame.network.WsClient] が接続確立後に自動で JOIN を送信するため、
-     * 呼び出し元は追加メッセージを送る必要がない。
      */
     override fun connect() {
         connectJob?.cancel()
@@ -71,15 +74,21 @@ class PokerGameViewModel(
         }
     }
 
-    override fun sendStart(smallBlind: Int, bigBlind: Int) {
+    override fun sendPropose(smallBlind: Int, bigBlind: Int) {
         viewModelScope.launch {
-            gameRepository.sendMessage(roomId, WsClientMessage.Start(smallBlind, bigBlind))
+            gameRepository.sendMessage(roomId, WsClientMessage.Propose(smallBlind, bigBlind))
         }
     }
 
-    override fun sendRestart(smallBlind: Int, bigBlind: Int) {
+    override fun sendReady() {
         viewModelScope.launch {
-            gameRepository.sendMessage(roomId, WsClientMessage.Restart(smallBlind, bigBlind))
+            gameRepository.sendMessage(roomId, WsClientMessage.Ready)
+        }
+    }
+
+    override fun sendCancelPropose() {
+        viewModelScope.launch {
+            gameRepository.sendMessage(roomId, WsClientMessage.CancelPropose)
         }
     }
 
@@ -100,7 +109,15 @@ class PokerGameViewModel(
     private fun handleServerMessage(msg: WsServerMessage) {
         when (msg) {
             is WsServerMessage.StateUpdate -> _uiState.update {
-                it.copy(gameState = msg.payload, isConnecting = false, error = null)
+                it.copy(
+                    gameState    = msg.payload,
+                    isConnecting = false,
+                    error        = null,
+                    // PREFLOP 移行（ゲーム開始）で提案・カウントダウンをクリア
+                    proposal         = if (msg.payload.phase != GamePhase.WAITING) null else it.proposal,
+                    readyUserIds     = if (msg.payload.phase != GamePhase.WAITING) emptyList() else it.readyUserIds,
+                    countdownSeconds = if (msg.payload.phase != GamePhase.WAITING) null else it.countdownSeconds,
+                )
             }
             is WsServerMessage.GameEnd -> _uiState.update {
                 it.copy(gameResult = msg.payload, isConnecting = false)
@@ -108,6 +125,17 @@ class PokerGameViewModel(
             is WsServerMessage.GameReset -> _uiState.update {
                 it.copy(gameResult = null)
             }
+            is WsServerMessage.Proposal -> _uiState.update {
+                it.copy(
+                    proposal     = ProposalInfo(msg.proposerUserId, msg.smallBlind, msg.bigBlind),
+                    readyUserIds = msg.readyUserIds,
+                    error        = null,
+                )
+            }
+            is WsServerMessage.ProposalCancelled -> _uiState.update {
+                it.copy(proposal = null, readyUserIds = emptyList(), error = null)
+            }
+            is WsServerMessage.Countdown -> startCountdown(msg.seconds)
             is WsServerMessage.Error -> {
                 // フェーズ遷移中の競合エラーは表示しない
                 val isTransitionError = msg.message.contains("Game already started") ||
@@ -117,6 +145,17 @@ class PokerGameViewModel(
                 }
             }
             else -> Unit
+        }
+    }
+
+    /** サーバーから [WsServerMessage.Countdown] を受信したらローカルでカウントダウンを開始する。 */
+    private fun startCountdown(seconds: Int) {
+        countdownJob?.cancel()
+        countdownJob = viewModelScope.launch {
+            for (remaining in seconds downTo 0) {
+                _uiState.update { it.copy(countdownSeconds = remaining) }
+                if (remaining > 0) delay(1_000L)
+            }
         }
     }
 }

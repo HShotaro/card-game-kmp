@@ -47,7 +47,10 @@ private fun renderGameState(root: HTMLElement, state: PokerGameUiState, viewMode
         div("game-container") {
             div("game-header") {
                 h2 { +"ゲーム" }
-                button(classes = "btn-text btn-small") { id = "lobby-btn"; +"ロビーへ戻る" }
+                // カウントダウン中はロビーへ戻るボタンを非表示
+                if (state.countdownSeconds == null) {
+                    button(classes = "btn-text btn-small") { id = "lobby-btn"; +"ロビーへ戻る" }
+                }
             }
 
             when {
@@ -82,25 +85,57 @@ private fun renderGameState(root: HTMLElement, state: PokerGameUiState, viewMode
 
 private fun kotlinx.html.FlowContent.renderWaiting(parent: kotlinx.html.FlowContent, state: PokerGameUiState) {
     val s = state.gameState ?: return
+    val countdown = state.countdownSeconds
+    val proposal  = state.proposal
+
     div("waiting-panel") {
-        h3 { +"WAITING — 参加者 ${s.players.size} 人" }
-        div("blind-settings") {
-            p { +"ブラインド設定" }
-            div("form-group") {
-                input(type = InputType.number) {
-                    id = "sb-input"
-                    placeholder = "SB"
-                    value = s.smallBlind.toString()
-                    min = "1"
+        when {
+            // ── カウントダウン中 ──
+            countdown != null -> {
+                h3 { +"${countdown}秒後にゲーム開始" }
+                p { +"SB: ${proposal?.smallBlind ?: s.smallBlind}  /  BB: ${proposal?.bigBlind ?: s.bigBlind}" }
+            }
+
+            // ── 提案中 ──
+            proposal != null -> {
+                val proposerName = s.players.find { it.userId == proposal.proposerUserId }
+                    ?.username?.ifBlank { proposal.proposerUserId } ?: proposal.proposerUserId
+                h3 { +"${proposerName}が提案" }
+                p { +"SB: ${proposal.smallBlind}  /  BB: ${proposal.bigBlind}" }
+                p { id = "ready-status"; +"準備完了: ${state.readyUserIds.size} / ${s.players.size} 人" }
+                state.error?.let { p { +"エラー: $it" } }
+                val alreadyReady = state.myUserId in state.readyUserIds
+                button(classes = "btn-primary") {
+                    id = "ready-btn"
+                    disabled = alreadyReady
+                    +(if (alreadyReady) "準備完了済み" else "準備完了")
                 }
-                input(type = InputType.number) {
-                    id = "bb-input"
-                    placeholder = "BB"
-                    value = s.bigBlind.toString()
+                button(classes = "btn-danger btn-small") { id = "cancel-propose-btn"; +"提案をキャンセル" }
+            }
+
+            // ── 提案前（ブラインド設定）──
+            else -> {
+                h3 { +"WAITING — 参加者 ${s.players.size} 人" }
+                div("blind-settings") {
+                    p { +"ブラインド設定（BB = SB × 2）" }
+                    div("form-group") {
+                        input(type = InputType.number) {
+                            id = "sb-input"
+                            placeholder = "SB"
+                            value = s.smallBlind.toString()
+                            min = "1"
+                        }
+                        input(type = InputType.number) {
+                            id = "bb-input"
+                            placeholder = "BB"
+                            value = s.bigBlind.toString()
+                        }
+                    }
                 }
+                state.error?.let { p { +"エラー: $it" } }
+                button(classes = "btn-primary") { id = "propose-btn"; +"ゲーム開始を提案" }
             }
         }
-        button(classes = "btn-primary") { id = "start-btn"; +"ゲーム開始" }
     }
 }
 
@@ -176,61 +211,110 @@ private fun kotlinx.html.FlowContent.renderGame(parent: kotlinx.html.FlowContent
 }
 
 private fun kotlinx.html.FlowContent.renderFinished(parent: kotlinx.html.FlowContent, state: PokerGameUiState) {
-    val result = state.gameResult ?: return
-    val myChips = state.gameState?.players?.find { it.userId == state.myUserId }?.chips
-    val winnerName = if (result.winnerId == state.myUserId) "あなた" else {
-        state.gameState?.players?.find { it.userId == result.winnerId }
-            ?.username?.ifBlank { result.winnerId } ?: result.winnerId
-    }
+    val result    = state.gameResult
+    val myChips   = state.gameState?.players?.find { it.userId == state.myUserId }?.chips
+    val players   = state.gameState?.players ?: emptyList()
+    val countdown = state.countdownSeconds
+    val proposal  = state.proposal
     val defaultSb = state.gameState?.smallBlind ?: 5
     val defaultBb = state.gameState?.bigBlind ?: 10
+
     div("finished-panel") {
-        h3 { +"ゲーム結果" }
-        p { +"勝者: $winnerName" }
-        p { +"手役: ${result.handRank}" }
-        if (result.bestCards.isNotEmpty()) {
-            p { +"ベストカード: ${result.bestCards.joinToString(" ") { "$it" }}" }
+        // ── ゲーム結果（取得できている場合のみ表示）──
+        if (result != null) {
+            val winnerName = if (result.winnerId == state.myUserId) "あなた" else {
+                players.find { it.userId == result.winnerId }?.username?.ifBlank { result.winnerId } ?: result.winnerId
+            }
+            h3 { +"ゲーム結果" }
+            p { +"勝者: $winnerName" }
+            p { +"手役: ${result.handRank}" }
+            if (result.bestCards.isNotEmpty()) {
+                p { +"ベストカード: ${result.bestCards.joinToString(" ") { "$it" }}" }
+            }
+            if (myChips != null) p { +"あなたのチップ: $myChips" }
         }
-        myChips?.let { p { +"あなたのチップ: $it" } }
-        div("blind-settings") {
-            p { +"ブラインド設定" }
-            div("form-group") {
-                input(type = InputType.number) {
-                    id = "restart-sb-input"
-                    placeholder = "SB"
-                    value = defaultSb.toString()
-                    min = "1"
-                }
-                input(type = InputType.number) {
-                    id = "restart-bb-input"
-                    placeholder = "BB"
-                    value = defaultBb.toString()
+
+        // ── カウントダウン中 ──
+        if (countdown != null) {
+            h3 { +"${countdown}秒後にゲーム開始" }
+            p { +"SB: ${proposal?.smallBlind ?: defaultSb}  /  BB: ${proposal?.bigBlind ?: defaultBb}" }
+
+        // ── 提案中 ──
+        } else if (proposal != null) {
+            val proposerName = players.find { it.userId == proposal.proposerUserId }
+                ?.username?.ifBlank { proposal.proposerUserId } ?: proposal.proposerUserId
+            p { +"${proposerName}が再戦を提案: SB=${proposal.smallBlind} / BB=${proposal.bigBlind}" }
+            p { id = "ready-status"; +"準備完了: ${state.readyUserIds.size} / ${players.size} 人" }
+            if (state.error != null) p { +"エラー: ${state.error}" }
+            val alreadyReady = state.myUserId in state.readyUserIds
+            button(classes = "btn-primary") {
+                id = "ready-btn"
+                disabled = alreadyReady
+                +(if (alreadyReady) "準備完了済み" else "準備完了")
+            }
+            button(classes = "btn-danger btn-small") { id = "cancel-propose-btn"; +"提案をキャンセル" }
+
+        // ── 提案前 ──
+        } else {
+            div("blind-settings") {
+                p { +"ブラインド設定（BB = SB × 2）" }
+                div("form-group") {
+                    input(type = InputType.number) {
+                        id = "restart-sb-input"
+                        placeholder = "SB"
+                        value = defaultSb.toString()
+                        min = "1"
+                    }
+                    input(type = InputType.number) {
+                        id = "restart-bb-input"
+                        placeholder = "BB"
+                        value = defaultBb.toString()
+                    }
                 }
             }
+            if (state.error != null) p { +"エラー: ${state.error}" }
+            button(classes = "btn-primary") { id = "restart-btn"; +"再戦を提案" }
         }
-        button(classes = "btn-primary") { id = "restart-btn"; +"再戦" }
     }
 }
 
 private fun bindWaitingEvents(state: PokerGameUiState, viewModel: PokerGameViewModel) {
     val s = state.gameState ?: return
-    val sbInput = document.getElementById("sb-input") as? HTMLInputElement
-    val bbInput = document.getElementById("bb-input") as? HTMLInputElement
-    // SB 変更 → BB = SB × 2
-    sbInput?.oninput = {
-        sbInput.value.toIntOrNull()?.let { v -> bbInput?.value = (v * 2).toString() }
-        Unit
-    }
-    // BB 変更 → SB = BB / 2
-    bbInput?.oninput = {
-        bbInput.value.toIntOrNull()?.let { v -> sbInput?.value = (v / 2).toString() }
-        Unit
-    }
-    (document.getElementById("start-btn") as? HTMLButtonElement)?.onclick = {
-        val sb = sbInput?.value?.toIntOrNull() ?: s.smallBlind
-        val bb = bbInput?.value?.toIntOrNull() ?: s.bigBlind
-        viewModel.sendStart(sb, bb)
-        Unit
+    when {
+        // カウントダウン中は何もバインドしない
+        state.countdownSeconds != null -> Unit
+
+        // 提案中: 準備完了・キャンセルボタン
+        state.proposal != null -> {
+            (document.getElementById("ready-btn") as? HTMLButtonElement)?.onclick = {
+                viewModel.sendReady()
+                Unit
+            }
+            (document.getElementById("cancel-propose-btn") as? HTMLButtonElement)?.onclick = {
+                viewModel.sendCancelPropose()
+                Unit
+            }
+        }
+
+        // 提案前: SB/BB 入力 + 提案ボタン
+        else -> {
+            val sbInput = document.getElementById("sb-input") as? HTMLInputElement
+            val bbInput = document.getElementById("bb-input") as? HTMLInputElement
+            sbInput?.oninput = {
+                sbInput.value.toIntOrNull()?.let { v -> bbInput?.value = (v * 2).toString() }
+                Unit
+            }
+            bbInput?.oninput = {
+                bbInput.value.toIntOrNull()?.let { v -> sbInput?.value = (v / 2).toString() }
+                Unit
+            }
+            (document.getElementById("propose-btn") as? HTMLButtonElement)?.onclick = {
+                val sb = sbInput?.value?.toIntOrNull() ?: s.smallBlind
+                val bb = bbInput?.value?.toIntOrNull() ?: s.bigBlind
+                viewModel.sendPropose(sb, bb)
+                Unit
+            }
+        }
     }
 }
 
@@ -263,22 +347,40 @@ private fun bindGameEvents(state: PokerGameUiState, viewModel: PokerGameViewMode
 }
 
 private fun bindFinishedEvents(state: PokerGameUiState, viewModel: PokerGameViewModel) {
-    val sbInput = document.getElementById("restart-sb-input") as? HTMLInputElement
-    val bbInput = document.getElementById("restart-bb-input") as? HTMLInputElement
-    // SB 変更 → BB = SB × 2
-    sbInput?.oninput = {
-        sbInput.value.toIntOrNull()?.let { v -> bbInput?.value = (v * 2).toString() }
-        Unit
-    }
-    // BB 変更 → SB = BB / 2
-    bbInput?.oninput = {
-        bbInput.value.toIntOrNull()?.let { v -> sbInput?.value = (v / 2).toString() }
-        Unit
-    }
-    (document.getElementById("restart-btn") as? HTMLButtonElement)?.onclick = {
-        val sb = sbInput?.value?.toIntOrNull() ?: state.gameState?.smallBlind ?: 5
-        val bb = bbInput?.value?.toIntOrNull() ?: state.gameState?.bigBlind ?: 10
-        viewModel.sendRestart(sb, bb)
-        Unit
+    when {
+        // カウントダウン中は何もバインドしない
+        state.countdownSeconds != null -> Unit
+
+        // 提案中: 準備完了・キャンセルボタン
+        state.proposal != null -> {
+            (document.getElementById("ready-btn") as? HTMLButtonElement)?.onclick = {
+                viewModel.sendReady()
+                Unit
+            }
+            (document.getElementById("cancel-propose-btn") as? HTMLButtonElement)?.onclick = {
+                viewModel.sendCancelPropose()
+                Unit
+            }
+        }
+
+        // 提案前: SB/BB 入力 + 提案ボタン
+        else -> {
+            val sbInput = document.getElementById("restart-sb-input") as? HTMLInputElement
+            val bbInput = document.getElementById("restart-bb-input") as? HTMLInputElement
+            sbInput?.oninput = {
+                sbInput.value.toIntOrNull()?.let { v -> bbInput?.value = (v * 2).toString() }
+                Unit
+            }
+            bbInput?.oninput = {
+                bbInput.value.toIntOrNull()?.let { v -> sbInput?.value = (v / 2).toString() }
+                Unit
+            }
+            (document.getElementById("restart-btn") as? HTMLButtonElement)?.onclick = {
+                val sb = sbInput?.value?.toIntOrNull() ?: state.gameState?.smallBlind ?: 5
+                val bb = bbInput?.value?.toIntOrNull() ?: state.gameState?.bigBlind ?: 10
+                viewModel.sendPropose(sb, bb)
+                Unit
+            }
+        }
     }
 }

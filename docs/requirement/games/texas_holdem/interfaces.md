@@ -9,7 +9,7 @@
 | `PokerGameLogic` | shared:domain | [PokerGameLogic.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/PokerGameLogic.kt) |
 | `HandEvaluator` | shared:domain | [HandEvaluator.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/card/HandEvaluator.kt) |
 | `WsServerMessage` / `WsClientMessage` | shared:domain | [WsMessage.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/WsMessage.kt) |
-| `GameState` / `PlayerState` / `GameResult` | shared:domain | [PokerModel.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/PokerModel.kt) |
+| `GameState` / `PlayerState` / `GameResult` / `GameProposal` | shared:domain | [PokerModel.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/PokerModel.kt) |
 | `GameEntity` / `PlayerEntity` / `ActionEntity` | shared:domain | [ServerGameRepository.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/ServerGameRepository.kt) |
 
 ## ネットワーク・データ（shared:network / shared:data）

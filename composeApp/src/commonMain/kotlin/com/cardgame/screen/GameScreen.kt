@@ -64,7 +64,9 @@ fun GameScreen(roomId: String) {
             TopAppBar(
                 title = { Text("ゲーム") },
                 actions = {
-                    TextButton(onClick = viewModel::navigateToRooms) { Text("ロビーへ戻る") }
+                    if (uiState.countdownSeconds == null) {
+                        TextButton(onClick = viewModel::navigateToRooms) { Text("ロビーへ戻る") }
+                    }
                 }
             )
         }
@@ -99,52 +101,90 @@ private fun ConnectingContent() {
 @Composable
 private fun WaitingContent(uiState: PokerGameUiState, viewModel: PokerGameViewModel) {
     val state = uiState.gameState ?: return
-    var sbInput by remember { mutableStateOf(state.smallBlind.toString()) }
-    var bbInput by remember { mutableStateOf(state.bigBlind.toString()) }
-    val sb = sbInput.toIntOrNull() ?: state.smallBlind
-    val bb = bbInput.toIntOrNull() ?: state.bigBlind
-    val canStart = sb >= 1 && bb == sb * 2
+    val countdown = uiState.countdownSeconds
+    val proposal  = uiState.proposal
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text("参加中: ${state.players.size} 人", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("ブラインド設定（BB = SB × 2）", style = MaterialTheme.typography.labelMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                value = sbInput,
-                onValueChange = {
-                    sbInput = it
-                    it.toIntOrNull()?.let { v -> bbInput = (v * 2).toString() }
-                },
-                label = { Text("SB") },
-                singleLine = true,
-                modifier = Modifier.width(100.dp),
-            )
-            OutlinedTextField(
-                value = bbInput,
-                onValueChange = {
-                    bbInput = it
-                    it.toIntOrNull()?.let { v -> sbInput = (v / 2).toString() }
-                },
-                label = { Text("BB") },
-                singleLine = true,
-                modifier = Modifier.width(100.dp),
-            )
-        }
-        uiState.error?.let {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = { viewModel.sendStart(sb, bb) },
-            enabled = canStart,
-        ) {
-            Text("ゲーム開始")
+        when {
+            // ── カウントダウン中 ──
+            countdown != null -> {
+                Text("${countdown}秒後にゲーム開始", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("SB: ${proposal?.smallBlind ?: state.smallBlind}  /  BB: ${proposal?.bigBlind ?: state.bigBlind}")
+            }
+
+            // ── 提案中（全員の準備完了待ち）──
+            proposal != null -> {
+                val proposerName = state.players.find { it.userId == proposal.proposerUserId }
+                    ?.username?.ifBlank { proposal.proposerUserId } ?: proposal.proposerUserId
+                Text("${proposerName}が提案", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("SB: ${proposal.smallBlind}  /  BB: ${proposal.bigBlind}")
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("準備完了: ${uiState.readyUserIds.size} / ${state.players.size} 人", style = MaterialTheme.typography.bodyMedium)
+                uiState.error?.let {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                val alreadyReady = uiState.myUserId in uiState.readyUserIds
+                Button(onClick = viewModel::sendReady, enabled = !alreadyReady) {
+                    Text(if (alreadyReady) "準備完了済み" else "準備完了")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = viewModel::sendCancelPropose,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("提案をキャンセル") }
+            }
+
+            // ── 提案前（ブラインド設定）──
+            else -> {
+                var sbInput by remember { mutableStateOf(state.smallBlind.toString()) }
+                var bbInput by remember { mutableStateOf(state.bigBlind.toString()) }
+                val sb = sbInput.toIntOrNull() ?: state.smallBlind
+                val bb = bbInput.toIntOrNull() ?: state.bigBlind
+                val canPropose = sb >= 1 && bb == sb * 2
+
+                Text("参加中: ${state.players.size} 人", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("ブラインド設定（BB = SB × 2）", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = sbInput,
+                        onValueChange = {
+                            sbInput = it
+                            it.toIntOrNull()?.let { v -> bbInput = (v * 2).toString() }
+                        },
+                        label = { Text("SB") },
+                        singleLine = true,
+                        modifier = Modifier.width(100.dp),
+                    )
+                    OutlinedTextField(
+                        value = bbInput,
+                        onValueChange = {
+                            bbInput = it
+                            it.toIntOrNull()?.let { v -> sbInput = (v / 2).toString() }
+                        },
+                        label = { Text("BB") },
+                        singleLine = true,
+                        modifier = Modifier.width(100.dp),
+                    )
+                }
+                uiState.error?.let {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(onClick = { viewModel.sendPropose(sb, bb) }, enabled = canPropose) {
+                    Text("ゲーム開始を提案")
+                }
+            }
         }
     }
 }
@@ -285,71 +325,116 @@ private fun ActionPanel(
 
 @Composable
 private fun FinishedContent(uiState: PokerGameUiState, viewModel: PokerGameViewModel) {
-    val result: GameResult = uiState.gameResult ?: return
-    val myChips = uiState.gameState?.players?.find { it.userId == uiState.myUserId }?.chips
-    val winnerName = if (result.winnerId == uiState.myUserId) "あなた" else {
-        uiState.gameState?.players?.find { it.userId == result.winnerId }
-            ?.username?.ifBlank { result.winnerId } ?: result.winnerId
-    }
-    var sbInput by remember { mutableStateOf(uiState.gameState?.smallBlind?.toString() ?: "5") }
-    var bbInput by remember { mutableStateOf(uiState.gameState?.bigBlind?.toString() ?: "10") }
-    val sb = sbInput.toIntOrNull() ?: 5
-    val bb = bbInput.toIntOrNull() ?: 10
-    val canRestart = sb >= 1 && bb == sb * 2
+    val result    = uiState.gameResult
+    val myChips   = uiState.gameState?.players?.find { it.userId == uiState.myUserId }?.chips
+    val countdown = uiState.countdownSeconds
+    val proposal  = uiState.proposal
+    val players   = uiState.gameState?.players ?: emptyList()
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("ゲーム結果", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(12.dp))
-        Text("勝者: $winnerName")
-        Text("手役: ${result.handRank}")
-        if (result.bestCards.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                result.bestCards.forEach { card -> Text("$card") }
+        // ── ゲーム結果（取得できている場合のみ表示）──
+        result?.let { r ->
+            val winnerName = if (r.winnerId == uiState.myUserId) "あなた" else {
+                players.find { it.userId == r.winnerId }?.username?.ifBlank { r.winnerId } ?: r.winnerId
+            }
+            Text("ゲーム結果", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("勝者: $winnerName")
+            Text("手役: ${r.handRank}")
+            if (r.bestCards.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    r.bestCards.forEach { card -> Text("$card") }
+                }
+            }
+            myChips?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("あなたのチップ: $it", style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // ── カウントダウン中 ──
+        when {
+            countdown != null -> {
+                Text("${countdown}秒後にゲーム開始", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("SB: ${proposal?.smallBlind}  /  BB: ${proposal?.bigBlind}")
+            }
+
+            // ── 提案中（全員の準備完了待ち）──
+            proposal != null -> {
+                val proposerName = players.find { it.userId == proposal.proposerUserId }
+                    ?.username?.ifBlank { proposal.proposerUserId } ?: proposal.proposerUserId
+                Text("${proposerName}が再戦を提案", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("SB: ${proposal.smallBlind}  /  BB: ${proposal.bigBlind}")
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("準備完了: ${uiState.readyUserIds.size} / ${players.size} 人", style = MaterialTheme.typography.bodyMedium)
+                uiState.error?.let {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                val alreadyReady = uiState.myUserId in uiState.readyUserIds
+                Button(onClick = viewModel::sendReady, enabled = !alreadyReady) {
+                    Text(if (alreadyReady) "準備完了済み" else "準備完了")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = viewModel::sendCancelPropose,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("提案をキャンセル") }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(onClick = viewModel::navigateToRooms) { Text("ロビーへ戻る") }
+            }
+
+            // ── 提案前（ブラインド設定）──
+            else -> {
+                var sbInput by remember { mutableStateOf(uiState.gameState?.smallBlind?.toString() ?: "5") }
+                var bbInput by remember { mutableStateOf(uiState.gameState?.bigBlind?.toString() ?: "10") }
+                val sb = sbInput.toIntOrNull() ?: 5
+                val bb = bbInput.toIntOrNull() ?: 10
+                val canPropose = sb >= 1 && bb == sb * 2
+
+                Text("ブラインド設定（BB = SB × 2）", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = sbInput,
+                        onValueChange = {
+                            sbInput = it
+                            it.toIntOrNull()?.let { v -> bbInput = (v * 2).toString() }
+                        },
+                        label = { Text("SB") },
+                        singleLine = true,
+                        modifier = Modifier.width(100.dp),
+                    )
+                    OutlinedTextField(
+                        value = bbInput,
+                        onValueChange = {
+                            bbInput = it
+                            it.toIntOrNull()?.let { v -> sbInput = (v / 2).toString() }
+                        },
+                        label = { Text("BB") },
+                        singleLine = true,
+                        modifier = Modifier.width(100.dp),
+                    )
+                }
+                uiState.error?.let {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = { viewModel.sendPropose(sb, bb) }, enabled = canPropose) {
+                    Text("再戦を提案")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(onClick = viewModel::navigateToRooms) { Text("ロビーへ戻る") }
             }
         }
-        myChips?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("あなたのチップ: $it", style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Text("ブラインド設定（BB = SB × 2）", style = MaterialTheme.typography.labelMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                value = sbInput,
-                onValueChange = {
-                    sbInput = it
-                    it.toIntOrNull()?.let { v -> bbInput = (v * 2).toString() }
-                },
-                label = { Text("SB") },
-                singleLine = true,
-                modifier = Modifier.width(100.dp),
-            )
-            OutlinedTextField(
-                value = bbInput,
-                onValueChange = {
-                    bbInput = it
-                    it.toIntOrNull()?.let { v -> sbInput = (v / 2).toString() }
-                },
-                label = { Text("BB") },
-                singleLine = true,
-                modifier = Modifier.width(100.dp),
-            )
-        }
-        uiState.error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(
-            onClick = { viewModel.sendRestart(sb, bb) },
-            enabled = canRestart,
-        ) { Text("再戦") }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = viewModel::navigateToRooms) { Text("ロビーへ戻る") }
     }
 }
