@@ -11,5 +11,6 @@ import org.koin.dsl.module
 val gameModule = module {
     single<ServerGameRepository> { GameRepositoryImpl() }
     single<WsSessionManager>     { WsSessionManager() }
+    single<GameProposalManager>  { GameProposalManager() }
     single<PokerGameService>     { PokerGameServiceImpl(get(), get()) }
 }

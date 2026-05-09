@@ -35,21 +35,26 @@ interface PokerGameViewModelInterface {
     fun sendAction(type: ActionType, amount: Int = 0)
 
     /**
-     * ゲームを開始する（WAITING フェーズでのみ有効）。
-     *
-     * @param smallBlind スモールブラインドのチップ額（デフォルト: 5）
-     * @param bigBlind ビッグブラインドのチップ額（デフォルト: 10）
-     */
-    fun sendStart(smallBlind: Int = 5, bigBlind: Int = 10)
-
-    /**
-     * 再戦リクエストを送信し、指定したブラインドでゲームを即座に開始する。
-     * RESTART → START を連続送信することで WAITING フェーズを経由せずに再戦できる。
+     * ゲーム開始または再戦を提案する。
+     * WAITING フェーズ（初回）と FINISHED フェーズ（再戦）の両方で使用する。
+     * サーバーが全接続プレイヤーへ [WsServerMessage.Proposal] をブロードキャストする。
      *
      * @param smallBlind スモールブラインドのチップ額（デフォルト: 前回の値）
      * @param bigBlind ビッグブラインドのチップ額（デフォルト: 前回の値）
      */
-    fun sendRestart(smallBlind: Int = 5, bigBlind: Int = 10)
+    fun sendPropose(smallBlind: Int = 5, bigBlind: Int = 10)
+
+    /**
+     * 提案への準備完了を通知する。
+     * 全員が送信すると [WsServerMessage.Countdown] が届き、指定秒後にゲームが自動開始される。
+     */
+    fun sendReady()
+
+    /**
+     * 現在の提案をキャンセルする。
+     * サーバーが全員へ [WsServerMessage.ProposalCancelled] をブロードキャストする。
+     */
+    fun sendCancelPropose()
 
     /**
      * BET / RAISE ダイアログのチップ額入力値を更新する。
