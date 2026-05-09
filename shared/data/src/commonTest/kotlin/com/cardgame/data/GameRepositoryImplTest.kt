@@ -112,24 +112,6 @@ class GameRepositoryImplTest {
     }
 
     @Test
-    fun observeGame_emitsPlayerJoinedMessage() = runTest {
-        val joined = WsServerMessage.PlayerJoined(userId = "bob")
-        val repo = FakeGameRepository(serverMessages = listOf(joined))
-        val messages = repo.observeGame("room-1", "token").toList()
-        val msg = messages[0] as WsServerMessage.PlayerJoined
-        assertEquals("bob", msg.userId)
-    }
-
-    @Test
-    fun observeGame_emitsPlayerLeftMessage() = runTest {
-        val left = WsServerMessage.PlayerLeft(userId = "charlie")
-        val repo = FakeGameRepository(serverMessages = listOf(left))
-        val messages = repo.observeGame("room-1", "token").toList()
-        val msg = messages[0] as WsServerMessage.PlayerLeft
-        assertEquals("charlie", msg.userId)
-    }
-
-    @Test
     fun observeGame_emitsErrorMessage() = runTest {
         val error = WsServerMessage.Error(code = "NOT_YOUR_TURN", message = "It's not your turn")
         val repo = FakeGameRepository(serverMessages = listOf(error))

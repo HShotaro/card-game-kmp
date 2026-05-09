@@ -39,9 +39,16 @@ import kotlin.test.assertTrue
  * - connect(): isConnecting=true → STATE_UPDATE 受信後 gameState 更新・isConnecting=false
  * - connect(): GAME_END 受信後 gameResult 更新
  * - connect(): ERROR 受信後 error 設定
+ * - connect(): STATE_UPDATE 受信で error がクリアされる
  * - sendAction(): FakeRepository に ACTION メッセージが記録される
  * - sendStart(): FakeRepository に START メッセージが記録される
- * - sendRestart(): FakeRepository に RESTART メッセージが記録され gameResult がクリアされる
+ * - sendRestart(): Restart(sb, bb) の1メッセージのみ送信される（Start は送らない）
+ * - GAME_RESET 受信: gameResult がクリアされる（ゲーム開始直前のサーバーシグナル）
+ * - GAME_RESET 受信: gameResult のみクリアされ他の状態は保持される
+ * - エラーフィルタ: "Game already started" は error にセットされない
+ * - エラーフィルタ: "game is not finished yet" は error にセットされない
+ * - エラーフィルタ: 人数不足エラーは error にセットされる（フィルタ対象外）
+ * - gameResult は STATE_UPDATE だけではクリアされない（GAME_RESET が必要）
  * - onBetAmountChange(): betAmountInput が更新される
  * - navigateToRooms(): AppNavigator が Rooms 画面へ遷移する
  * - disconnect(): FakeRepository の disconnect が呼ばれる
@@ -142,7 +149,7 @@ class PokerGameViewModelTest {
 
         val msg = fakeRepo.sentMessages.last()
         assertTrue(msg is WsClientMessage.Action)
-        assertEquals(ActionType.FOLD, (msg as WsClientMessage.Action).action.type)
+        assertEquals(ActionType.FOLD, msg.action.type)
     }
 
     @Test
@@ -164,25 +171,145 @@ class PokerGameViewModelTest {
 
         val msg = fakeRepo.sentMessages.last()
         assertTrue(msg is WsClientMessage.Start)
-        assertEquals(5, (msg as WsClientMessage.Start).smallBlind)
+        assertEquals(5, msg.smallBlind)
         assertEquals(10, msg.bigBlind)
+    }
+
+    // ─── STATE_UPDATE でエラーがクリアされる ──────────────────────────────────
+
+    @Test
+    fun connect_stateUpdate_clearsError() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // エラーをセット
+        fakeRepo.emit(WsServerMessage.Error("INVALID_ACTION", "何かのエラー"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.error)
+
+        // STATE_UPDATE でクリアされる
+        fakeRepo.emit(WsServerMessage.StateUpdate(sampleGameState))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull(viewModel.uiState.value.error)
     }
 
     // ─── sendRestart ──────────────────────────────────────────────────────────
 
     @Test
-    fun sendRestart_recordsRestartAndClearsGameResult() = runTest {
-        // 先に gameResult をセット
-        fakeRepo.emit(WsServerMessage.GameEnd(GameResult("user-123", "ワンペア", emptyList())))
-        viewModel.connect()
-        testDispatcher.scheduler.advanceUntilIdle()
-
+    fun sendRestart_sendsOnlyRestartMessage() = runTest {
         viewModel.sendRestart(smallBlind = 5, bigBlind = 10)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(fakeRepo.sentMessages.any { it is WsClientMessage.Restart })
-        assertTrue(fakeRepo.sentMessages.any { it is WsClientMessage.Start })
+        // Restart(sb, bb) の1メッセージのみ。Start は送らない
+        assertEquals(1, fakeRepo.sentMessages.size)
+        val msg = fakeRepo.sentMessages.first()
+        assertTrue(msg is WsClientMessage.Restart)
+        assertEquals(5, msg.smallBlind)
+        assertEquals(10, msg.bigBlind)
+    }
+
+    @Test
+    fun sendRestart_doesNotClearGameResultLocally() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // connect 後に gameResult をセット
+        fakeRepo.emit(WsServerMessage.GameEnd(GameResult("user-123", "ワンペア", emptyList())))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.gameResult)
+
+        // sendRestart はローカルで gameResult をクリアしない（GAME_RESET シグナルを待つ）
+        viewModel.sendRestart(smallBlind = 5, bigBlind = 10)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.gameResult)
+    }
+
+    // ─── GAME_RESET ───────────────────────────────────────────────────────────
+
+    @Test
+    fun gameReset_clearsGameResult() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // connect 後に gameResult をセット
+        fakeRepo.emit(WsServerMessage.GameEnd(GameResult("user-123", "ワンペア", emptyList())))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.gameResult)
+
+        // GAME_RESET 受信でクリアされる
+        fakeRepo.emit(WsServerMessage.GameReset)
+        testDispatcher.scheduler.advanceUntilIdle()
         assertNull(viewModel.uiState.value.gameResult)
+    }
+
+    @Test
+    fun gameReset_preservesOtherState() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        fakeRepo.emit(WsServerMessage.StateUpdate(sampleGameState))
+        fakeRepo.emit(WsServerMessage.GameEnd(GameResult("user-123", "ワンペア", emptyList())))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        fakeRepo.emit(WsServerMessage.GameReset)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // gameResult のみクリア、gameState・myUserId は保持
+        assertNull(viewModel.uiState.value.gameResult)
+        assertNotNull(viewModel.uiState.value.gameState)
+        assertEquals("user-123", viewModel.uiState.value.myUserId)
+    }
+
+    @Test
+    fun stateUpdate_doesNotClearGameResultAlone() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // connect 後に gameResult をセット
+        fakeRepo.emit(WsServerMessage.GameEnd(GameResult("user-123", "ワンペア", emptyList())))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.gameResult)
+
+        // FINISHED 状態の STATE_UPDATE では gameResult はクリアされない
+        val finishedState = sampleGameState.copy(phase = GamePhase.FINISHED)
+        fakeRepo.emit(WsServerMessage.StateUpdate(finishedState))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.gameResult)
+    }
+
+    // ─── エラーフィルタ ───────────────────────────────────────────────────────
+
+    @Test
+    fun error_gameAlreadyStarted_isSuppressed() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        fakeRepo.emit(WsServerMessage.Error("INVALID_ACTION", "Game already started: PREFLOP"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun error_gameNotFinishedYet_isSuppressed() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        fakeRepo.emit(WsServerMessage.Error("INVALID_ACTION", "Game is not finished yet"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun error_insufficientPlayers_isShown() = runTest {
+        viewModel.connect()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        fakeRepo.emit(WsServerMessage.Error("INVALID_ACTION", "対戦には2人以上の接続が必要です（現在: 1人）"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("対戦には2人以上の接続が必要です（現在: 1人）", viewModel.uiState.value.error)
     }
 
     // ─── onBetAmountChange ────────────────────────────────────────────────────
@@ -227,8 +354,8 @@ private val sampleGameState = GameState(
     smallBlind = 5,
     bigBlind = 10,
     players = listOf(
-        PlayerState("user-123", emptyList(), true, 990, 10, "BTN"),
-        PlayerState("user-456", emptyList(), true, 995, 5, "BB"),
+        PlayerState(userId = "user-123", username = "alice", holeCards = emptyList(), isActive = true, chips = 990, roundBet = 10, position = "BTN"),
+        PlayerState(userId = "user-456", username = "bob",   holeCards = emptyList(), isActive = true, chips = 995, roundBet = 5,  position = "BB"),
     ),
 )
 

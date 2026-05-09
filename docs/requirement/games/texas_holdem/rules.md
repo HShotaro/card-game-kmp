@@ -181,7 +181,8 @@ Texas Hold'em ポーカーのゲーム画面。WebSocket でリアルタイム�
 
 ## spec-review チェックリスト
 
-- [ ] WebSocket メッセージ型（`STATE_UPDATE` / `GAME_END` / `ACTION` 等）が実装と一致している
+- [ ] WebSocket メッセージ型（`STATE_UPDATE` / `GAME_END` / `GAME_RESET` / `ACTION` 等）が実装と一致している
+- [ ] `GAME_RESET` が再戦処理（`restart()`）の直前にサーバーからブロードキャストされ、クライアントが受信時に `gameResult` をクリアしている
 - [ ] `PokerGameService.getState` が自分以外の holeCards を空リストで返している（ショーダウン前）
 - [ ] ラウンド完了判定・次フェーズ移行が rules と一致している
 - [ ] `WsClient.connect` の再接続が指数バックオフ・最大5回で行われている
