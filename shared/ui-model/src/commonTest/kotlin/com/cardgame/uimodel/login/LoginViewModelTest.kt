@@ -1,8 +1,12 @@
 package com.cardgame.uimodel.login
 
 import com.cardgame.domain.auth.AuthException
-import com.cardgame.domain.auth.AuthRepository
+import com.cardgame.domain.auth.ClientAuthRepository
+import com.cardgame.domain.auth.RawPassword
 import com.cardgame.domain.auth.TokenStorage
+import com.cardgame.domain.auth.Username
+import com.cardgame.uimodel.navigation.AppNavigator
+import com.cardgame.uimodel.navigation.AppScreen
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,16 +27,16 @@ import kotlin.test.assertTrue
 private class FakeAuthRepository(
     private val loginResult: suspend () -> String = { "fake-token" },
     private val registerResult: suspend () -> String = { "fake-token" },
-) : AuthRepository {
+) : ClientAuthRepository {
     var loginCallCount = 0
     var registerCallCount = 0
 
-    override suspend fun login(username: String, password: String): String {
+    override suspend fun login(username: Username, password: RawPassword): String {
         loginCallCount++
         return loginResult()
     }
 
-    override suspend fun register(username: String, password: String): String {
+    override suspend fun register(username: Username, password: RawPassword): String {
         registerCallCount++
         return registerResult()
     }
@@ -45,6 +49,8 @@ private class FakeTokenStorage : TokenStorage {
     override fun saveToken(token: String) { store["token"] = token }
     override fun getUsername(): String? = store["username"]
     override fun saveUsername(username: String) { store["username"] = username }
+    override fun getUserId(): String? = store["user_id"]
+    override fun saveUserId(userId: String) { store["user_id"] = userId }
     override fun clear() { store.clear() }
 }
 
@@ -56,7 +62,7 @@ private class FakeTokenStorage : TokenStorage {
  * **テスト観点:**
  * - 初期状態: `isSubmitEnabled=false`, `isRegisterMode=false`
  * - バリデーション: username 1〜20文字 / password 6文字以上 で `isSubmitEnabled=true`
- * - `submit` 成功 → `isSuccess=true`・TokenStorage に token・username 保存
+ * - `submit` 成功 → AppNavigator が Rooms 画面へ遷移・TokenStorage に token・username 保存
  * - `submit` 失敗 → `error` にメッセージ設定
  * - `isLoading=true` 中の `submit` を無視する
  * - 新規登録モードでの登録成功・失敗（username 重複）
@@ -68,6 +74,7 @@ class LoginViewModelTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var authRepository: FakeAuthRepository
     private lateinit var tokenStorage: FakeTokenStorage
+    private lateinit var appNavigator: AppNavigator
     private lateinit var viewModel: LoginViewModel
 
     @BeforeTest
@@ -75,7 +82,8 @@ class LoginViewModelTest {
         Dispatchers.setMain(testDispatcher)
         authRepository = FakeAuthRepository()
         tokenStorage = FakeTokenStorage()
-        viewModel = LoginViewModel(authRepository, tokenStorage)
+        appNavigator = AppNavigator()
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
     }
 
     @AfterTest
@@ -94,7 +102,7 @@ class LoginViewModelTest {
         assertFalse(state.isLoading)
         assertFalse(state.isSubmitEnabled)
         assertNull(state.error)
-        assertFalse(state.isSuccess)
+        assertEquals(AppScreen.Login, appNavigator.currentScreen.value)
     }
 
     // ─── 入力・バリデーション ──────────────────────────────────────────────
@@ -148,10 +156,8 @@ class LoginViewModelTest {
 
     @Test
     fun onToggleMode_clearsError() {
-        viewModel.onUsernameChange("alice")
-        viewModel.onPasswordChange("pass12")
         authRepository = FakeAuthRepository(loginResult = { throw AuthException("エラー") })
-        viewModel = LoginViewModel(authRepository, tokenStorage)
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
@@ -162,67 +168,75 @@ class LoginViewModelTest {
     // ─── submit (login) ───────────────────────────────────────────────────────
 
     @Test
-    fun submit_loginSuccess() = runTest {
+    fun submit_loginSuccess_navigatesToRooms() = runTest {
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
 
-        val state = viewModel.uiState.value
-        assertTrue(state.isSuccess)
-        assertFalse(state.isLoading)
-        assertNull(state.error)
+        assertEquals(AppScreen.Rooms, appNavigator.currentScreen.value)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
     }
 
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     @Test
     fun submit_loginSuccess_savesToTokenStorage() = runTest {
+        val userId = "user-123"
+        val payloadJson = """{"sub":"$userId","username":"alice"}"""
+        val payload = kotlin.io.encoding.Base64.UrlSafe
+            .withPadding(kotlin.io.encoding.Base64.PaddingOption.ABSENT)
+            .encode(payloadJson.encodeToByteArray())
+        val fakeToken = "header.$payload.signature"
+
+        authRepository = FakeAuthRepository(loginResult = { fakeToken })
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
 
-        assertEquals("fake-token", tokenStorage.getToken())
+        assertEquals(fakeToken, tokenStorage.getToken())
         assertEquals("alice", tokenStorage.getUsername())
+        assertEquals(userId, tokenStorage.getUserId())
     }
 
     @Test
     fun submit_loginFailure_setsError() = runTest {
         authRepository = FakeAuthRepository(loginResult = { throw AuthException("認証に失敗しました") })
-        viewModel = LoginViewModel(authRepository, tokenStorage)
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("wrong!")
         viewModel.submit()
 
-        val state = viewModel.uiState.value
-        assertFalse(state.isSuccess)
-        assertEquals("認証に失敗しました", state.error)
+        assertEquals(AppScreen.Login, appNavigator.currentScreen.value)
+        assertEquals("認証に失敗しました", viewModel.uiState.value.error)
     }
 
     @Test
     fun submit_ignoresWhenAlreadyLoading() = runTest {
-        // CompletableDeferred で最初の login を一時停止させ、isLoading=true の間に2回目を呼ぶ
         val deferred = CompletableDeferred<String>()
         authRepository = FakeAuthRepository(loginResult = { deferred.await() })
-        viewModel = LoginViewModel(authRepository, tokenStorage)
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onUsernameChange("alice")
         viewModel.onPasswordChange("pass12")
 
-        viewModel.submit()                              // deferred.await() で一時停止
-        assertTrue(viewModel.uiState.value.isLoading)  // isLoading=true の状態
-        viewModel.submit()                              // 無視されるべき
+        viewModel.submit()
+        assertTrue(viewModel.uiState.value.isLoading)
+        viewModel.submit()
         assertEquals(1, authRepository.loginCallCount)
 
-        deferred.complete("token")                     // 最初の呼び出しを完了させる
+        deferred.complete("token")
     }
 
     // ─── submit (register) ───────────────────────────────────────────────────
 
     @Test
-    fun submit_registerSuccess() = runTest {
+    fun submit_registerSuccess_navigatesToRooms() = runTest {
         viewModel.onToggleMode()
         viewModel.onUsernameChange("newuser")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
 
-        assertTrue(viewModel.uiState.value.isSuccess)
+        assertEquals(AppScreen.Rooms, appNavigator.currentScreen.value)
         assertEquals(1, authRepository.registerCallCount)
     }
 
@@ -231,12 +245,13 @@ class LoginViewModelTest {
         authRepository = FakeAuthRepository(
             registerResult = { throw AuthException("このユーザー名はすでに使われています") }
         )
-        viewModel = LoginViewModel(authRepository, tokenStorage)
+        viewModel = LoginViewModel(authRepository, tokenStorage, appNavigator)
         viewModel.onToggleMode()
         viewModel.onUsernameChange("existing")
         viewModel.onPasswordChange("pass12")
         viewModel.submit()
 
         assertEquals("このユーザー名はすでに使われています", viewModel.uiState.value.error)
+        assertEquals(AppScreen.Login, appNavigator.currentScreen.value)
     }
 }

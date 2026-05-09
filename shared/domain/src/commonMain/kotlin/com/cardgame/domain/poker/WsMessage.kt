@@ -35,24 +35,6 @@ sealed class WsServerMessage {
     data class GameEnd(val payload: GameResult) : WsServerMessage()
 
     /**
-     * 新しいプレイヤーが接続・参加したことを通知する。
-     *
-     * @property userId 参加したプレイヤーの識別子
-     */
-    @Serializable
-    @SerialName("PLAYER_JOINED")
-    data class PlayerJoined(val userId: String) : WsServerMessage()
-
-    /**
-     * プレイヤーが切断・退出したことを通知する。
-     *
-     * @property userId 退出したプレイヤーの識別子
-     */
-    @Serializable
-    @SerialName("PLAYER_LEFT")
-    data class PlayerLeft(val userId: String) : WsServerMessage()
-
-    /**
      * エラーメッセージ。無効なアクション等で発生し、送信者のみに届く。
      *
      * @property code エラーコード（例: "NOT_YOUR_TURN"）
@@ -66,6 +48,14 @@ sealed class WsServerMessage {
     @Serializable
     @SerialName("PONG")
     object Pong : WsServerMessage()
+
+    /**
+     * 再戦開始直前に送信される通知。
+     * クライアントは受信時に前ゲームの結果（gameResult）をクリアする。
+     */
+    @Serializable
+    @SerialName("GAME_RESET")
+    object GameReset : WsServerMessage()
 }
 
 // ────────────────────────────────────────────────────────
@@ -102,10 +92,16 @@ sealed class WsClientMessage {
     @SerialName("START")
     data class Start(val smallBlind: Int = 5, val bigBlind: Int = 10) : WsClientMessage()
 
-    /** 再戦リクエスト。[GameState.phase] が [GamePhase.FINISHED] の場合のみ有効。 */
+    /**
+     * 再戦リクエスト。[GameState.phase] が [GamePhase.FINISHED] の場合のみ有効。
+     * サーバー側で RESTART → START をアトミックに処理する。
+     *
+     * @property smallBlind 次ゲームのスモールブラインド額
+     * @property bigBlind 次ゲームのビッグブラインド額
+     */
     @Serializable
     @SerialName("RESTART")
-    object Restart : WsClientMessage()
+    data class Restart(val smallBlind: Int = 5, val bigBlind: Int = 10) : WsClientMessage()
 
     /** 接続維持用の疎通確認。サーバーは [WsServerMessage.Pong] を返す。 */
     @Serializable

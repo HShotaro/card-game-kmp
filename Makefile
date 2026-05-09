@@ -1,16 +1,19 @@
-.PHONY: server android web ios test clean docs
+.PHONY: server stop-server android web web-build ios-framework open test clean docs
 
 server:
 	./gradlew :server:run
+
+stop-server:
+	@lsof -ti tcp:8080 | xargs kill -9 2>/dev/null && echo "サーバーを停止しました" || echo "起動中のサーバーが見つかりません"
 
 android:
 	./gradlew :composeApp:assembleDebug
 
 web:
-	./gradlew :composeApp:wasmJsBrowserDevelopmentRun
+	./gradlew :webApp:jsBrowserDevelopmentRun
 
 web-build:
-	./gradlew :composeApp:wasmJsBrowserDistribution
+	./gradlew :webApp:jsBrowserDistribution
 
 ios-framework:
 	./gradlew :shared:assembleSharedReleaseXCFramework

@@ -1,6 +1,7 @@
 package com.cardgame.game
 
 import com.cardgame.domain.poker.*
+import com.cardgame.room.RoomService
 import com.cardgame.util.JwtUtil
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -35,6 +36,7 @@ import org.koin.ktor.ext.inject
 fun Application.gameRoutes() {
     val service: PokerGameService by inject()
     val sessions: WsSessionManager by inject()
+    val roomService: RoomService by inject()
 
     routing {
         authenticate("auth-jwt") {
@@ -56,12 +58,14 @@ fun Application.gameRoutes() {
                     call.respond(state)
                 }
 
-                /** 再戦リクエスト。FINISHED フェーズ時のみ有効。 */
+                /** 再戦リクエスト（REST）。WebSocket 経由を推奨。 */
                 post("/restart") {
                     val roomId = call.parameters["id"]!!
-                    val userId = call.principal<JWTPrincipal>()!!.subject!!
-                    val state  = service.restart(roomId)
-                    sessions.broadcast(roomId, WsServerMessage.StateUpdate(state))
+                    val req    = call.receive<WsClientMessage.Start>()
+                    val state  = service.restart(roomId, req.smallBlind, req.bigBlind)
+                    sessions.broadcastPersonalized(roomId) { uid ->
+                        WsServerMessage.StateUpdate(service.getState(roomId, uid))
+                    }
                     call.respond(state)
                 }
             }
@@ -80,9 +84,11 @@ fun Application.gameRoutes() {
             val userId = runCatching { JwtUtil.buildVerifier().verify(token).subject }
                 .getOrElse { return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Invalid token")) }
 
-            sessions.add(roomId, this)
-            // 接続時に現在の状態を送信
-            runCatching { service.getState(roomId, userId) }
+            sessions.add(roomId, userId, this)
+            // 接続時: 実際の WS 接続数で playerCount を同期する
+            runCatching { roomService.syncPlayerCount(roomId, sessions.getConnectionCount(roomId)) }
+            // 接続時: ゲームがなければ作成してプレイヤーを追加し、現在の状態を個別送信する
+            runCatching { service.joinGame(roomId, userId) }
                 .onSuccess { sessions.sendTo(this, WsServerMessage.StateUpdate(it)) }
 
             try {
@@ -97,10 +103,20 @@ fun Application.gameRoutes() {
 
                     val result = runCatching {
                         when (msg) {
-                            is WsClientMessage.Join    -> service.getState(roomId, userId)
+                            is WsClientMessage.Join    -> service.joinGame(roomId, userId)
                             is WsClientMessage.Action  -> service.performAction(roomId, userId, msg.action)
-                            is WsClientMessage.Start   -> service.startGame(roomId, msg.smallBlind, msg.bigBlind)
-                            is WsClientMessage.Restart -> service.restart(roomId)
+                            is WsClientMessage.Start   -> {
+                                val connected = sessions.getConnectionCount(roomId)
+                                require(connected >= 2) { "対戦には2人以上の接続が必要です（現在: ${connected}人）" }
+                                service.startGame(roomId, msg.smallBlind, msg.bigBlind)
+                            }
+                            is WsClientMessage.Restart -> {
+                                val connected = sessions.getConnectionCount(roomId)
+                                require(connected >= 2) { "対戦には2人以上の接続が必要です（現在: ${connected}人）" }
+                                // 新しいゲームを始める直前に全クライアントへ通知する
+                                sessions.broadcast(roomId, WsServerMessage.GameReset)
+                                service.restart(roomId, msg.smallBlind, msg.bigBlind)
+                            }
                             is WsClientMessage.Ping    -> { sessions.sendTo(this, WsServerMessage.Pong); null }
                         }
                     }.getOrElse { e ->
@@ -108,10 +124,23 @@ fun Application.gameRoutes() {
                         null
                     }
 
-                    result?.let { sessions.broadcast(roomId, WsServerMessage.StateUpdate(it)) }
+                    // 各プレイヤーに個別の StateUpdate を送信（手札を正しく制御するため）
+                    result?.let { state ->
+                        sessions.broadcastPersonalized(roomId) { uid ->
+                            WsServerMessage.StateUpdate(service.getState(roomId, uid))
+                        }
+                        // ゲーム終了時は GAME_END も配信する
+                        if (state.phase == GamePhase.FINISHED) {
+                            service.getGameResult(roomId)?.let { gameResult ->
+                                sessions.broadcast(roomId, WsServerMessage.GameEnd(gameResult))
+                            }
+                        }
+                    }
                 }
             } finally {
-                sessions.remove(roomId, this)
+                sessions.remove(roomId, userId)
+                // 切断時: 実際の WS 接続数で playerCount を同期する
+                runCatching { roomService.syncPlayerCount(roomId, sessions.getConnectionCount(roomId)) }
             }
         }
     }

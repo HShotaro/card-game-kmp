@@ -23,9 +23,15 @@
 - 認証失敗は "Invalid credentials" に統一（username 存在有無を公開しない）
 
 ### トークン保存ポリシー（クライアント）
-- 認証成功後: `token` と `username` を `TokenStorage` に保存
+- 認証成功後: `token`・`username`・`userId` を `TokenStorage` に保存
+  - `userId` は JWT ペイロード（Base64url デコード）の `sub` クレームから取得する
 - ログアウト時: `TokenStorage` を全消去
 - アプリ起動時: トークン未保存 → ログイン画面へリダイレクト
+
+### TokenStorage インターフェース拡張（Phase 3）
+- `getUserId(): String?` — 保存済みユーザー ID を返す。未保存の場合は `null`
+- `saveUserId(userId: String)` — ユーザー ID を永続化する
+- `clear()` は `userId` も含めて全削除する
 
 ---
 
@@ -59,7 +65,8 @@
 - [ ] `AuthRepository.login/register` が `POST /auth/login`, `POST /auth/register` に対応している
 - [ ] `Username.of()` / `RawPassword.of()` が上記バリデーション条件を強制している
 - [ ] `LoginUiState.isSubmitEnabled` の条件が rules と一致している（username 1〜20文字 / password 6文字以上）
-- [ ] 認証成功後に `TokenStorage` へ token・username を保存している
+- [ ] 認証成功後に `TokenStorage` へ token・username・userId（JWT `sub` クレーム）を保存している
+- [ ] `TokenStorage` に `getUserId()` / `saveUserId()` が追加されており、`clear()` で userId も削除されている
 - [ ] `AuthService` の認証失敗メッセージが "Invalid credentials" に統一されている
 - [ ] ADMIN / NORMAL ロールが JWT クレームに含まれている
 

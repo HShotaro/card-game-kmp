@@ -1,7 +1,7 @@
 package com.cardgame.domain.auth
 
 /**
- * JWT トークンとユーザー名をローカルに永続化するストレージインターフェース。
+ * JWT トークン・ユーザー名・ユーザー ID をローカルに永続化するストレージインターフェース。
  * `shared:data` モジュールの `TokenStorageImpl` が multiplatform-settings で実装する。
  */
 interface TokenStorage {
@@ -35,7 +35,22 @@ interface TokenStorage {
     fun saveUsername(username: String)
 
     /**
-     * トークンとユーザー名をすべて削除する（ログアウト用）。
+     * 保存されているユーザー ID を返す。
+     * userId は JWT ペイロードの `sub` クレームと一致する。
+     *
+     * @return userId 文字列。未保存の場合は `null`
+     */
+    fun getUserId(): String?
+
+    /**
+     * ユーザー ID を保存する。
+     *
+     * @param userId 保存するユーザー ID（JWT `sub` クレームの値）
+     */
+    fun saveUserId(userId: String)
+
+    /**
+     * トークン・ユーザー名・ユーザー ID をすべて削除する（ログアウト用）。
      */
     fun clear()
 }

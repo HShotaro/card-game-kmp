@@ -1,0 +1,23 @@
+.login-screen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100vh;
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 24px 16px;
+}
+
+.login-screen h2 {
+    text-align: center;
+    margin-bottom: 32px;
+    font-size: 24px;
+}
+
+.login-screen .btn-primary { margin-top: 8px; }
+
+.login-screen .btn-text {
+    text-align: center;
+    width: 100%;
+    margin-top: 8px;
+}

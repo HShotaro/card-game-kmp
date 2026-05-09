@@ -14,7 +14,7 @@ import org.jetbrains.exposed.sql.transactions.transaction
  */
 fun Application.configureDatabase() {
     val url  = System.getenv("DATABASE_URL")      ?: "jdbc:postgresql://localhost:5432/cardgame_db"
-    val user = System.getenv("DATABASE_USER")     ?: "postgres"
+    val user = System.getenv("DATABASE_USER")     ?: System.getProperty("user.name")
     val pass = System.getenv("DATABASE_PASSWORD") ?: ""
 
     Database.connect(url, driver = "org.postgresql.Driver", user = user, password = pass)

@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -11,7 +9,7 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     jvm()
-    wasmJs { browser() }
+    js { browser() }
 
     sourceSets {
         commonMain.dependencies {

@@ -155,19 +155,49 @@ Texas Hold'em ポーカーのゲーム画面。WebSocket でリアルタイム�
 - **iOS**: `PokerGameViewModelInterface` を `@KmpObservableViewModel` + `@KmpForwardAll` で Swift に公開。`onAppear` / `onDisappear` でライフサイクル管理
 - **Web**: URL `/rooms/{id}`（ブックマーク可能）。タブクローズ時に WebSocket を切断
 
+### アクション可否ルール（フェーズ PREFLOP〜RIVER、自分のターン時のみ）
+
+| アクション | 表示条件 |
+|---|---|
+| FOLD | 常に表示 |
+| CHECK | `currentBet <= myPlayer.roundBet` |
+| CALL | `currentBet > myPlayer.roundBet` |
+| BET | `currentBet == 0` |
+| RAISE | `currentBet > 0` |
+
+### フェーズ別 UI 動作
+
+| フェーズ | 表示すべきコンポーネント |
+|---|---|
+| WAITING | ブラインド設定（SB / BB 入力）とスタートボタン |
+| PREFLOP〜RIVER | コミュニティカード・ホールカード・アクションパネル（自分のターンのみ活性） |
+| FINISHED | ショーダウン結果（勝者・手役・ベストカード）と再戦ボタン |
+
+### 自分のターン判定
+- `GameState.currentTurnUserId == myUserId` のとき、アクションパネルを活性化する
+- `myUserId` は `TokenStorage.getUserId()` から取得する
+
 ---
 
 ## spec-review チェックリスト
 
-- [ ] WebSocket メッセージ型（`STATE_UPDATE` / `GAME_END` / `ACTION` 等）が実装と一致している
+- [ ] WebSocket メッセージ型（`STATE_UPDATE` / `GAME_END` / `GAME_RESET` / `ACTION` 等）が実装と一致している
+- [ ] `GAME_RESET` が再戦処理（`restart()`）の直前にサーバーからブロードキャストされ、クライアントが受信時に `gameResult` をクリアしている
 - [ ] `PokerGameService.getState` が自分以外の holeCards を空リストで返している（ショーダウン前）
 - [ ] ラウンド完了判定・次フェーズ移行が rules と一致している
 - [ ] `WsClient.connect` の再接続が指数バックオフ・最大5回で行われている
 - [ ] 全フェーズ遷移（WAITING→PREFLOP→FLOP→TURN→RIVER→FINISHED）が実装されている
+- [ ] `PokerGameViewModel` が `roomId` をコンストラクタで受け取り、`TokenStorage.getUserId()` で myUserId を取得している
+- [ ] `GameState.currentTurnUserId == myUserId` のときのみアクションパネルが活性化されている
+- [ ] アクション可否ルール（CHECK / CALL / BET / RAISE の表示条件）が仕様と一致している
+- [ ] フェーズ別 UI（WAITING / PREFLOP〜RIVER / FINISHED）が仕様と一致している
+- [ ] 画面表示時に WebSocket 接続、画面非表示時に切断されている
 
 ## code-review チェックリスト
 
 - [ ] `WsServerMessage` / `WsClientMessage` が `classDiscriminator = "type"` でシリアライズされている
 - [ ] `AppJson` が `shared:network` に定義され、サーバーは独自 `ServerJson` を使用している
 - [ ] `GameRepositoryImpl`（server）が `newSuspendedTransaction` 内で DB 操作を行っている
+- [ ] `PokerGameViewModel` が `viewModelScope` / `onCleared` で WebSocket を切断している
+- [ ] `PokerGameViewModel` が Koin `parametersOf(roomId)` で注入されている
 - [ ] KDoc が全公開 API に付与されている

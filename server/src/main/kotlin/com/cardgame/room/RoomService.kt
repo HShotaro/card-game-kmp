@@ -74,6 +74,17 @@ class RoomService(private val repository: ServerRoomRepository) {
         repository.findById(roomId) ?: throw NotFoundException("Room not found: $roomId")
         val count = repository.getPlayerCount(roomId)
         require(count < 10) { "Room is full (max 10 players)" }
-        repository.incrementPlayerCount(roomId)
+        // playerCount は WebSocket 接続/切断時に syncPlayerCount で同期するため、ここでは変更しない
+    }
+
+    /**
+     * WebSocket の実際の接続数で rooms.player_count を同期する。
+     * 接続時・切断時に呼び出す。
+     *
+     * @param roomId 対象ルームの識別子
+     * @param count 現在の WebSocket 接続数
+     */
+    suspend fun syncPlayerCount(roomId: String, count: Int) {
+        repository.setPlayerCount(roomId, count)
     }
 }

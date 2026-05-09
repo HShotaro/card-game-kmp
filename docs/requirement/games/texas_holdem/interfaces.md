@@ -4,7 +4,7 @@
 
 | インターフェース | モジュール | ファイル |
 |---|---|---|
-| `GameRepository`（client） | shared:domain | [GameRepository.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/GameRepository.kt) |
+| `ClientGameRepository` | shared:domain | [ClientGameRepository.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/ClientGameRepository.kt) |
 | `ServerGameRepository` | shared:domain | [ServerGameRepository.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/ServerGameRepository.kt) |
 | `PokerGameLogic` | shared:domain | [PokerGameLogic.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/poker/PokerGameLogic.kt) |
 | `HandEvaluator` | shared:domain | [HandEvaluator.kt](../../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/card/HandEvaluator.kt) |
@@ -32,8 +32,9 @@
 
 | インターフェース | モジュール | ファイル |
 |---|---|---|
-| `PokerGameViewModelInterface` | shared:ui-model | *(Phase 3 で追加)* |
-| `PokerGameViewModel` | shared:ui-model | *(Phase 3 で追加)* |
+| `PokerGameUiState` | shared:ui-model | [PokerGameUiState.kt](../../../../shared/ui-model/src/commonMain/kotlin/com/cardgame/uimodel/game/PokerGameUiState.kt) |
+| `PokerGameViewModelInterface` | shared:ui-model | [PokerGameViewModelInterface.kt](../../../../shared/ui-model/src/commonMain/kotlin/com/cardgame/uimodel/game/PokerGameViewModelInterface.kt) |
+| `PokerGameViewModel` | shared:ui-model | [PokerGameViewModel.kt](../../../../shared/ui-model/src/commonMain/kotlin/com/cardgame/uimodel/game/PokerGameViewModel.kt) |
 
 ## テスト
 
@@ -41,5 +42,5 @@
 |---|---|
 | `HandEvaluator` | [HandEvaluatorTest.kt](../../../../shared/domain/src/commonTest/kotlin/com/cardgame/domain/card/HandEvaluatorTest.kt) |
 | `PokerGameLogic` | [PokerGameLogicTest.kt](../../../../shared/domain/src/commonTest/kotlin/com/cardgame/domain/poker/PokerGameLogicTest.kt) |
-| `GameRepository`（client） | [GameRepositoryImplTest.kt](../../../../shared/data/src/commonTest/kotlin/com/cardgame/data/GameRepositoryImplTest.kt) |
-| `PokerGameViewModel` | *(Phase 3 で追加)* |
+| `ClientGameRepository` | [GameRepositoryImplTest.kt](../../../../shared/data/src/commonTest/kotlin/com/cardgame/data/GameRepositoryImplTest.kt) |
+| `PokerGameViewModel` | [PokerGameViewModelTest.kt](../../../../shared/ui-model/src/commonTest/kotlin/com/cardgame/uimodel/game/PokerGameViewModelTest.kt) |

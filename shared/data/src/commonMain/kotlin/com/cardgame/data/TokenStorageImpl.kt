@@ -40,15 +40,31 @@ class TokenStorageImpl : TokenStorage {
     override fun saveUsername(username: String) = settings.putString(KEY_USERNAME, username)
 
     /**
-     * トークンとユーザー名をすべて削除する（ログアウト用）。
+     * 保存されているユーザー ID を返す。
+     *
+     * @return userId 文字列。未保存の場合は `null`
+     */
+    override fun getUserId(): String? = settings.getStringOrNull(KEY_USER_ID)
+
+    /**
+     * ユーザー ID を保存する。
+     *
+     * @param userId 保存するユーザー ID
+     */
+    override fun saveUserId(userId: String) = settings.putString(KEY_USER_ID, userId)
+
+    /**
+     * トークン・ユーザー名・ユーザー ID をすべて削除する（ログアウト用）。
      */
     override fun clear() {
         settings.remove(KEY_TOKEN)
         settings.remove(KEY_USERNAME)
+        settings.remove(KEY_USER_ID)
     }
 
     private companion object {
         const val KEY_TOKEN = "token"
         const val KEY_USERNAME = "username"
+        const val KEY_USER_ID = "user_id"
     }
 }

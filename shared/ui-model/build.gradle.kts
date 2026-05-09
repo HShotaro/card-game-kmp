@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -11,7 +9,15 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
     jvm()
-    wasmJs { browser() }
+    js { browser() }
+
+    // Android・iOS・JVM 共有（Compose viewModel {} が使える環境）
+    val nonJsMain by sourceSets.creating {
+        dependsOn(sourceSets.commonMain.get())
+    }
+    sourceSets.androidMain.get().dependsOn(nonJsMain)
+    sourceSets.iosMain.get().dependsOn(nonJsMain)
+    sourceSets.jvmMain.get().dependsOn(nonJsMain)
 
     sourceSets {
         commonMain.dependencies {
@@ -21,6 +27,9 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
+        }
+        getByName("nonJsMain").dependencies {
+            // Android・iOS・JVM: viewModel {} DSL を提供
             implementation(libs.koin.compose.viewmodel)
         }
         commonTest.dependencies {

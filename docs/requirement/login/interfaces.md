@@ -4,7 +4,7 @@
 
 | インターフェース | モジュール | ファイル |
 |---|---|---|
-| `AuthRepository` | shared:domain | [AuthRepository.kt](../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/auth/AuthRepository.kt) |
+| `ClientAuthRepository` | shared:domain | [ClientAuthRepository.kt](../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/auth/ClientAuthRepository.kt) |
 | `TokenStorage` | shared:domain | [TokenStorage.kt](../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/auth/TokenStorage.kt) |
 | `Username` (VO) | shared:domain | [Username.kt](../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/auth/Username.kt) |
 | `RawPassword` (VO) | shared:domain | [RawPassword.kt](../../../shared/domain/src/commonMain/kotlin/com/cardgame/domain/auth/RawPassword.kt) |

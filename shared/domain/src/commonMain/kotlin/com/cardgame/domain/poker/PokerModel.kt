@@ -44,6 +44,7 @@ enum class ActionType {
  * ゲーム内の各プレイヤーの状態スナップショット。
  *
  * @property userId プレイヤーの識別子（JWT の subject と一致）
+ * @property username 表示用のユーザー名
  * @property holeCards プレイヤーのホールカード。他プレイヤーには空リストで返される（ショーダウン時を除く）
  * @property isActive フォールドしていない場合 `true`
  * @property chips 現在の所持チップ数
@@ -53,6 +54,7 @@ enum class ActionType {
 @Serializable
 data class PlayerState(
     val userId: String,
+    val username: String = "",
     val holeCards: List<Card>,
     val isActive: Boolean,
     val chips: Int,

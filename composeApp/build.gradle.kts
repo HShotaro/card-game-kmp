@@ -1,24 +1,14 @@
-@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidApplication)
+    alias(libs.plugins.kotlinxSerialization)
 }
 
 kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
-    }
-    wasmJs {
-        outputModuleName = "composeApp"
-        browser {
-            commonWebpackConfig {
-                outputFileName = "composeApp.js"
-            }
-        }
-        binaries.executable()
     }
 
     sourceSets {
@@ -41,9 +31,6 @@ kotlin {
             implementation(libs.navigation3.ui)
             implementation(libs.koin.android)
             implementation(compose.uiTooling)
-        }
-        wasmJsMain.dependencies {
-            // Web-specific dependencies
         }
     }
 }

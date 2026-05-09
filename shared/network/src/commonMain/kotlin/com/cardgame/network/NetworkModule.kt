@@ -10,5 +10,6 @@ val networkModule = module {
     single { createHttpClient() }
     single { WsClient(get()) }
     single { AuthApiClient(get()) }
+    single { RoomApiClient(get()) }
     single { GameApiClient(get()) }
 }
