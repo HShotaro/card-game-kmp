@@ -9,6 +9,7 @@ import com.cardgame.domain.poker.PlayerAction
 import com.cardgame.domain.poker.WsClientMessage
 import com.cardgame.domain.poker.WsServerMessage
 import com.cardgame.uimodel.navigation.AppNavigator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,18 +38,23 @@ class PokerGameViewModel(
     )
     override val uiState: StateFlow<PokerGameUiState> = _uiState.asStateFlow()
 
+    /** 現在実行中の WebSocket 受信 Job。二重接続を防ぐために使用する。 */
+    private var connectJob: Job? = null
+
     /**
      * WebSocket に接続してゲーム状態の受信を開始する。
+     * 既に接続中の場合は前の Job をキャンセルしてから再接続する。
      * [WsClient][com.cardgame.network.WsClient] が接続確立後に自動で JOIN を送信するため、
      * 呼び出し元は追加メッセージを送る必要がない。
      */
     override fun connect() {
+        connectJob?.cancel()
         val token = tokenStorage.getToken() ?: run {
             _uiState.update { it.copy(error = "ログインが必要です") }
             return
         }
         _uiState.update { it.copy(isConnecting = true, error = null) }
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             gameRepository.observeGame(roomId, token).collect { msg ->
                 handleServerMessage(msg)
             }
@@ -73,9 +79,7 @@ class PokerGameViewModel(
 
     override fun sendRestart(smallBlind: Int, bigBlind: Int) {
         viewModelScope.launch {
-            gameRepository.sendMessage(roomId, WsClientMessage.Restart)
-            gameRepository.sendMessage(roomId, WsClientMessage.Start(smallBlind, bigBlind))
-            _uiState.update { it.copy(gameResult = null) }
+            gameRepository.sendMessage(roomId, WsClientMessage.Restart(smallBlind, bigBlind))
         }
     }
 
@@ -100,6 +104,9 @@ class PokerGameViewModel(
             }
             is WsServerMessage.GameEnd -> _uiState.update {
                 it.copy(gameResult = msg.payload, isConnecting = false)
+            }
+            is WsServerMessage.GameReset -> _uiState.update {
+                it.copy(gameResult = null)
             }
             is WsServerMessage.Error -> {
                 // フェーズ遷移中の競合エラーは表示しない

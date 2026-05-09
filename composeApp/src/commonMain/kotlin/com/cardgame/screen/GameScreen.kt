@@ -53,7 +53,7 @@ import org.koin.core.parameter.parametersOf
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameScreen(roomId: String) {
-    val viewModel: PokerGameViewModel = koinViewModel(parameters = { parametersOf(roomId) })
+    val viewModel: PokerGameViewModel = koinViewModel(key = roomId, parameters = { parametersOf(roomId) })
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(roomId) { viewModel.connect() }
@@ -135,16 +135,16 @@ private fun WaitingContent(uiState: PokerGameUiState, viewModel: PokerGameViewMo
                 modifier = Modifier.width(100.dp),
             )
         }
+        uiState.error?.let {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = { viewModel.sendStart(sb, bb) },
             enabled = canStart,
         ) {
             Text("ゲーム開始")
-        }
-        uiState.error?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -339,6 +339,10 @@ private fun FinishedContent(uiState: PokerGameUiState, viewModel: PokerGameViewM
                 singleLine = true,
                 modifier = Modifier.width(100.dp),
             )
+        }
+        uiState.error?.let {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(modifier = Modifier.height(16.dp))
         Button(
