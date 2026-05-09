@@ -58,12 +58,14 @@ fun Application.gameRoutes() {
                     call.respond(state)
                 }
 
-                /** 再戦リクエスト。FINISHED フェーズ時のみ有効。 */
+                /** 再戦リクエスト（REST）。WebSocket 経由を推奨。 */
                 post("/restart") {
                     val roomId = call.parameters["id"]!!
-                    val userId = call.principal<JWTPrincipal>()!!.subject!!
-                    val state  = service.restart(roomId)
-                    sessions.broadcast(roomId, WsServerMessage.StateUpdate(state))
+                    val req    = call.receive<WsClientMessage.Start>()
+                    val state  = service.restart(roomId, req.smallBlind, req.bigBlind)
+                    sessions.broadcastPersonalized(roomId) { uid ->
+                        WsServerMessage.StateUpdate(service.getState(roomId, uid))
+                    }
                     call.respond(state)
                 }
             }
@@ -103,8 +105,18 @@ fun Application.gameRoutes() {
                         when (msg) {
                             is WsClientMessage.Join    -> service.joinGame(roomId, userId)
                             is WsClientMessage.Action  -> service.performAction(roomId, userId, msg.action)
-                            is WsClientMessage.Start   -> service.startGame(roomId, msg.smallBlind, msg.bigBlind)
-                            is WsClientMessage.Restart -> service.restart(roomId)
+                            is WsClientMessage.Start   -> {
+                                val connected = sessions.getConnectionCount(roomId)
+                                require(connected >= 2) { "対戦には2人以上の接続が必要です（現在: ${connected}人）" }
+                                service.startGame(roomId, msg.smallBlind, msg.bigBlind)
+                            }
+                            is WsClientMessage.Restart -> {
+                                val connected = sessions.getConnectionCount(roomId)
+                                require(connected >= 2) { "対戦には2人以上の接続が必要です（現在: ${connected}人）" }
+                                // 新しいゲームを始める直前に全クライアントへ通知する
+                                sessions.broadcast(roomId, WsServerMessage.GameReset)
+                                service.restart(roomId, msg.smallBlind, msg.bigBlind)
+                            }
                             is WsClientMessage.Ping    -> { sessions.sendTo(this, WsServerMessage.Pong); null }
                         }
                     }.getOrElse { e ->

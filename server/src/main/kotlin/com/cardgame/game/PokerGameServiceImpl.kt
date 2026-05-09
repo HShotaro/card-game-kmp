@@ -221,25 +221,28 @@ class PokerGameServiceImpl(
         return getState(roomId, userId)
     }
 
-    override suspend fun restart(roomId: String): GameState {
+    override suspend fun restart(roomId: String, smallBlind: Int, bigBlind: Int): GameState {
         val game       = repository.findGameByRoomId(roomId) ?: error("Game not found: $roomId")
         check(game.phase == GamePhase.FINISHED) { "Game is not finished yet" }
 
-        val allPlayers  = repository.findPlayersByGameId(game.id)
+        val allPlayers    = repository.findPlayersByGameId(game.id)
         val currentBtnIdx = allPlayers.indexOfFirst { it.userId == game.btnUserId }.let { if (it < 0) 0 else it }
         val nextBtnUserId = allPlayers[(currentBtnIdx + 1) % allPlayers.size].userId
 
+        // WAITING にリセット
         repository.saveGame(game.copy(
-            phase             = GamePhase.WAITING,
+            phase                 = GamePhase.WAITING,
             communityCardsEncoded = "",
-            pot               = 0,
-            currentBet        = 0,
-            currentTurnUserId = null,
-            btnUserId         = nextBtnUserId,
+            pot                   = 0,
+            currentBet            = 0,
+            currentTurnUserId     = null,
+            btnUserId             = nextBtnUserId,
         ))
         repository.resetPlayers(game.id)
         repository.deleteActionsByGameId(game.id)
-        return getState(roomId, allPlayers.first().userId)
+
+        // そのまま PREFLOP に移行（WAITING を経由せずアトミックに処理）
+        return startGame(roomId, smallBlind, bigBlind)
     }
 
     override suspend fun getGameResult(roomId: String): GameResult? {
@@ -404,14 +407,17 @@ interface PokerGameService {
     suspend fun performAction(roomId: String, userId: String, action: PlayerAction): GameState
 
     /**
-     * 再戦を開始する（FINISHED → WAITING）。
-     * チップを引き継ぎ、BTN を次のプレイヤーへローテーションし、アクション履歴をリセットする。
+     * 再戦を処理する（FINISHED → PREFLOP）。
+     * WAITING リセット（BTN ローテーション・チップ引き継ぎ・アクション履歴削除）と
+     * ゲーム開始（ホールカード配布・ブラインド支払い）をアトミックに実行する。
      *
      * @param roomId 対象ルームの識別子
-     * @return リセット後の [GameState]
+     * @param smallBlind 次ゲームのスモールブラインド額
+     * @param bigBlind 次ゲームのビッグブラインド額
+     * @return ゲーム開始後の [GameState]
      * @throws IllegalStateException ゲームが存在しない・FINISHED フェーズでない場合
      */
-    suspend fun restart(roomId: String): GameState
+    suspend fun restart(roomId: String, smallBlind: Int, bigBlind: Int): GameState
 
     /**
      * ゲーム終了時の結果を返す。FINISHED フェーズでない場合は `null` を返す。
