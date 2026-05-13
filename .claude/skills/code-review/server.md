@@ -34,6 +34,16 @@
 - [ ] ブロードキャスト対象（全員 or 送信者除く）が `docs/requirement/games/texas_holdem/api_spec.md` の仕様通りか
 - [ ] クライアントの `holeCards` が `requestUserId` 以外に漏れていないか
 
+## Docker / インフラ
+
+Docker 関連ファイル（`Dockerfile`, `docker-compose.yml`, `.env.example`, `settings.docker.gradle.kts`）を変更した場合に確認する。
+
+- [ ] `.env` が `.gitignore` に追加されており、シークレットがコミットされていないか
+- [ ] `.env.example` に全環境変数が定義されているか（`DatabaseConfig.kt` / `JwtUtil.kt` / `Routing.kt` で参照する変数と一致しているか）
+- [ ] `docker-compose.yml` の `server` サービスが `db` の healthcheck 通過後に起動する設定になっているか（`depends_on.condition: service_healthy`）
+- [ ] `settings.docker.gradle.kts` に `:composeApp` / `:webApp` が含まれていないか（Docker ビルドコンテキスト外のモジュールを除外しているか）
+- [ ] 新しい環境変数を追加した場合、`docs/server/docker.md` の環境変数テーブルも更新されているか
+
 ## セキュリティ
 
 - [ ] SQL インジェクション: Exposed の DSL を使用し、生 SQL 文字列連結をしていないか

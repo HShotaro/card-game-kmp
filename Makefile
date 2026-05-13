@@ -1,4 +1,4 @@
-.PHONY: server stop-server android web web-build ios-framework open test clean docs
+.PHONY: server stop-server android web web-build ios-framework open test clean docs docker-up docker-down docker-logs
 
 server:
 	./gradlew :server:run
@@ -30,3 +30,12 @@ clean:
 docs:
 	./gradlew dokkaHtmlMultiModule
 	@echo "ドキュメントを生成しました: build/dokka/htmlMultiModule/index.html"
+
+docker-up:
+	docker compose up --build -d
+
+docker-down:
+	docker compose down
+
+docker-logs:
+	docker compose logs -f server

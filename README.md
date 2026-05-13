@@ -44,10 +44,30 @@ card-game-kmp/
 - JDK 17+
 - Android Studio (Android / Web 開発)
 - Xcode 15+ (iOS 開発)
-- PostgreSQL 14+
-- Redis（オプション：キャッシュ用）
+- Docker Desktop（推奨：サーバー + DB をコンテナで起動）
+- PostgreSQL 14+（Docker を使わない場合）
+- Redis（Docker を使わない場合）
 
-### 環境変数
+### Docker を使った起動（推奨）
+
+```bash
+# 1. 環境変数ファイルを作成
+cp .env.example .env
+
+# 2. サーバー + DB + Redis をまとめて起動
+make docker-up
+
+# 3. ログ確認
+make docker-logs
+
+# 4. 停止
+make docker-down
+
+# 5. データも含めてリセット
+docker compose down -v
+```
+
+### ローカル起動（Docker を使わない場合）
 
 `local.properties` を作成して設定:
 
@@ -56,12 +76,14 @@ BASE_URL=http://localhost:8080
 WS_URL=ws://localhost:8080
 ```
 
-サーバー側は環境変数または `server/src/main/resources/application.conf` で設定:
+サーバー側の環境変数を設定:
 
 ```
 DATABASE_URL=jdbc:postgresql://localhost:5432/cardgame_db
+DATABASE_USER=postgres
+DATABASE_PASSWORD=your-password
 JWT_SECRET=your-secret-key
-PORT=8080
+ENABLE_SWAGGER=true
 ```
 
 ### ビルド・実行
