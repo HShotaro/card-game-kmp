@@ -107,6 +107,7 @@ DI は Koin。ViewModel は `StateFlow<UiState>` で状態管理。iOS Interop �
 | [docs/server/room/room.md](docs/server/room/room.md) | ルーム管理モジュール設計方針 |
 | [docs/server/game/game.md](docs/server/game/game.md) | ゲームサービス・WebSocket 設計方針 |
 | [docs/server/database/schema.md](docs/server/database/schema.md) | Exposed テーブル定義・ER 図 |
+| [docs/server/docker.md](docs/server/docker.md) | Docker 設計方針（Dockerfile・docker-compose・環境変数） |
 
 **KMP（実装設計方針）**
 

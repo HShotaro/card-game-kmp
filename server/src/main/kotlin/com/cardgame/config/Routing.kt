@@ -5,8 +5,10 @@ import com.cardgame.auth.authRoutes
 import com.cardgame.game.gameRoutes
 import com.cardgame.room.RoomService
 import com.cardgame.room.roomRoutes
+import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.swagger.*
+import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.koin.ktor.ext.inject
 
@@ -16,7 +18,7 @@ import org.koin.ktor.ext.inject
  *
  * ## Swagger UI
  * - `GET /swagger` — Swagger UI（ブラウザで API を試行可能）
- * - `GET /openapi` — OpenAPI 3.0 JSON
+ * - `GET /openapi` — OpenAPI 3.0 YAML（`openapi/documentation.yaml` の内容をそのまま返す）
  *
  * 本番環境では `ENABLE_SWAGGER=false` を設定して無効化すること。
  */
@@ -29,6 +31,16 @@ fun Application.configureRouting() {
         val swaggerEnabled = System.getenv("ENABLE_SWAGGER")?.equals("false", ignoreCase = true) != true
         if (swaggerEnabled) {
             swaggerUI(path = "swagger", swaggerFile = "openapi/documentation.yaml")
+            get("openapi") {
+                val classLoader = Thread.currentThread().contextClassLoader
+                    ?: javaClass.classLoader
+                    ?: return@get call.respond(HttpStatusCode.NotFound)
+                val yaml = classLoader
+                    .getResourceAsStream("openapi/documentation.yaml")
+                    ?.bufferedReader()?.readText()
+                    ?: return@get call.respond(HttpStatusCode.NotFound)
+                call.respondText(yaml, ContentType.parse("application/yaml"))
+            }
         }
 
         authRoutes(authService)
