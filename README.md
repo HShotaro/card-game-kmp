@@ -7,13 +7,13 @@ Texas Hold'em ポーカーを初期ゲームとして、将来的に他のカー
 
 | レイヤー | 技術 |
 |---|---|
-| バックエンド | Ktor 3.x + Exposed ORM + PostgreSQL |
-| 共有ロジック | Kotlin Multiplatform |
-| Android | Compose Multiplatform |
+| バックエンド | Ktor 3.0.3 + Exposed 0.57.0 + PostgreSQL |
+| 共有ロジック | Kotlin Multiplatform 2.1.0 |
+| Android | Compose Multiplatform 1.7.3 (AGP 9.0.1 / compileSdk 36 / minSdk 28) |
 | iOS | SwiftUI + KMP Framework (Shared.xcframework) |
-| Web | Compose Multiplatform for Web (Kotlin/Wasm) |
+| Web | Kotlin/JS (kotlinx-html) |
 | リアルタイム通信 | WebSocket (Ktor) |
-| DI | Koin |
+| DI | Koin 4.0.0 |
 | 認証 | JWT |
 
 ## ディレクトリ構成
@@ -26,8 +26,10 @@ card-game-kmp/
 │   ├── domain/          # カードゲームロジック（サーバーと共有）
 │   ├── network/         # Ktor クライアント・WebSocket
 │   ├── data/            # リポジトリ実装
-│   └── ui-model/        # ViewModel (StateFlow)
-├── composeApp/          # Android + Web UI
+│   ├── ui-model/        # ViewModel (StateFlow)
+│   └── testing/         # テスト用共通ユーティリティ
+├── composeApp/          # Android UI (Compose Multiplatform)
+├── webApp/              # Web UI (Kotlin/JS + kotlinx-html)
 ├── iosApp/              # iOS (SwiftUI)
 └── docs/
     ├── requirement/     # サービス全体仕様・API・テストケース
@@ -42,8 +44,8 @@ card-game-kmp/
 - JDK 17+
 - Android Studio (Android / Web 開発)
 - Xcode 15+ (iOS 開発)
-- PostgreSQL
-- Redis (オプション：キャッシュ用)
+- PostgreSQL 14+
+- Redis（オプション：キャッシュ用）
 
 ### 環境変数
 
@@ -71,7 +73,7 @@ make server
 # Android ビルド
 make android
 
-# Web 開発サーバー
+# Web 開発サーバー (Kotlin/JS)
 make web
 
 # iOS フレームワークビルド → Xcode で open iosApp/
