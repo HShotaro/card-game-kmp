@@ -12,6 +12,7 @@ import kotlin.test.*
 private class FakeAuthRepository() : ServerAuthRepository {
     private val store = mutableMapOf<String, User>()
 
+    override suspend fun findById(id: String): User? = store.values.find { it.id == id }
     override suspend fun findByUsername(username: String): User? = store[username]
     override suspend fun save(user: User): User { store[user.username] = user; return user }
 }
