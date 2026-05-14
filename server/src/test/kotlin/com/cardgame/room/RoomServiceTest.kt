@@ -28,8 +28,8 @@ private class FakeRoomRepository : ServerRoomRepository {
 
     override suspend fun delete(id: String) { rooms.remove(id); creators.remove(id) }
 
-    override suspend fun incrementPlayerCount(roomId: String) {
-        rooms[roomId]?.let { rooms[roomId] = it.copy(playerCount = it.playerCount + 1) }
+    override suspend fun setPlayerCount(roomId: String, count: Int) {
+        rooms[roomId]?.let { rooms[roomId] = it.copy(playerCount = count) }
     }
 
     override suspend fun getPlayerCount(roomId: String): Int = rooms[roomId]?.playerCount ?: 0
@@ -116,16 +116,15 @@ class RoomServiceTest {
     }
 
     @Test
-    fun joinRoom_success_incrementsCount() = runTest {
+    fun joinRoom_success_doesNotThrow() = runTest {
         val room = service.createRoom("Room", "user-1", "alice")
         service.joinRoom(room.id, "user-2")
-        assertEquals(1, repository.getPlayerCount(room.id))
     }
 
     @Test
     fun joinRoom_full_throwsIllegalArgument() = runTest {
         val room = service.createRoom("Room", "user-1", "alice")
-        repeat(10) { service.joinRoom(room.id, "user-$it") }
+        repository.setPlayerCount(room.id, 10)
         assertFailsWith<IllegalArgumentException> {
             service.joinRoom(room.id, "user-11")
         }

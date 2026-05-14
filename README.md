@@ -26,8 +26,7 @@ card-game-kmp/
 │   ├── domain/          # カードゲームロジック（サーバーと共有）
 │   ├── network/         # Ktor クライアント・WebSocket
 │   ├── data/            # リポジトリ実装
-│   ├── ui-model/        # ViewModel (StateFlow)
-│   └── testing/         # テスト用共通ユーティリティ
+│   └── ui-model/        # ViewModel (StateFlow)
 ├── composeApp/          # Android UI (Compose Multiplatform)
 ├── webApp/              # Web UI (Kotlin/JS + kotlinx-html)
 ├── iosApp/              # iOS (SwiftUI)

@@ -18,10 +18,10 @@ dependencyResolutionManagement {
 }
 
 include(":server")
-include(":shared")
-include(":shared:core")
 include(":shared:domain")
-include(":shared:network")
-include(":shared:data")
-include(":shared:ui-model")
-include(":shared:testing")
+
+// :shared:domain を include すると Gradle が :shared を親プロジェクトとして自動生成し、
+// shared/build.gradle.kts を読み込む。そのファイルは :shared:network / :shared:data 等を
+// 参照しているため、それらを除外した Docker ビルドではコンパイルエラーになる。
+// Docker ビルドでは :shared の umbrella モジュールは不要なため、空のビルドファイルに差し替える。
+project(":shared").buildFileName = "build.docker.gradle.kts"
